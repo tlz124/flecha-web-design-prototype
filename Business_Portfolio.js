@@ -1543,6 +1543,10 @@ function flechaRel(r, s) {
 // one thing at a time:
 //   Room 1, Our Work: the portfolio sites hang on the side walls (click one to
 //     open the live site). A glowing "Pricing" doorway on the far wall leads on.
+//     The wall behind the visitor is the computer screen they stepped through:
+//     the Welcome section shows on it backward (seen from inside the glass), and
+//     through it is the real world: a dim bedroom and the person at their desk,
+//     lit by the screen. Clicking the screen goes back to the website.
 //   Room 2, Pricing: the pricing stage (Pay Once on the raised top row, Monthly
 //     in front, and a sign that switches Non-E-Commerce / E-Commerce), the
 //     Contact doorway, and an "Our Work" doorway back to Room 1.
@@ -1678,8 +1682,8 @@ function flechaPortalRoom() {
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x050407);
         scene.fog = new THREE.Fog(0x050407, 14, 40);
-        // depth range fitted to the room (it is 30 deep), so near and far surfaces never flicker
-        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.2, 60);
+        // depth range fitted to the room and the view out through the screen, so near and far surfaces never flicker
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.2, 80);
 
         const W = 20, D = 30, H = 6;            // room size (width, depth, height)
         const PURPLE = 0xd4a5ff, BLUE = 0x667eea;
@@ -1690,7 +1694,10 @@ function flechaPortalRoom() {
             const l = new THREE.PointLight(c, i * 1.4, 26, 0); l.position.set(x, y, z); scene.add(l);
         });
 
-        const shell = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), new THREE.MeshStandardMaterial({ color: 0x07060a, roughness: 0.9, metalness: 0.1, side: THREE.BackSide }));
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0x07060a, roughness: 0.9, metalness: 0.1, side: THREE.BackSide });
+        // the entrance wall (the box's +z side) is left open: in Room 1 it's the screen you look out through,
+        // and Room 2 gets its own plain wall there
+        const shell = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [shellMat, shellMat, shellMat, shellMat, new THREE.MeshBasicMaterial({ visible: false }), shellMat]);
         // the box's bottom sits 20 cm under the floor: if it were level with the floor, the two would fight to be drawn (flickering stripes)
         shell.scale.y = (H + 0.2) / H; shell.position.y = H / 2 - 0.1; scene.add(shell);
         const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, D)), new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.75 }));
@@ -1880,11 +1887,137 @@ function flechaPortalRoom() {
         const toWork = doorway(priceRoom, 0, D / 2, Math.PI, '‹  OUR WORK', true, { kind: 'room', to: 'work', label: 'Back to Our Work' });
         roomClick.pricing.push(toWork);
 
-        // tagline on the entrance wall
-        const back = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.6), new THREE.MeshBasicMaterial({ map: tex(1200, 160, (g, w) => {
-            g.fillStyle = '#0a0810'; g.fillRect(0, 0, w, 160); g.fillStyle = '#fff'; g.font = font('900', 72); g.textAlign = 'center'; g.fillText('MOVING YOUR VISION FORWARD', w / 2, 104);
+        // Room 2's entrance wall (Room 1 has the screen there instead)
+        const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
+        wall2.position.set(0, H / 2 - 0.1, D / 2); priceRoom.add(wall2);
+
+        // ---- Room 1's entrance wall: the computer screen, seen from the inside ----
+        // Visitors stepped into the website through the screen. Turning around, they
+        // see the Welcome section backward on the glass, and through it the real
+        // world: a giant desk and keyboard, the person browsing (lit by the screen)
+        // and their dim bedroom. All painted/simple shapes in the site's colors.
+        const OUT = D / 2;   // the screen sits in the entrance wall
+        // the outside room (dark, so the edges never show)
+        const outside = new THREE.Mesh(new THREE.BoxGeometry(100, 50, 40), new THREE.MeshBasicMaterial({ color: 0x0a0910, side: THREE.BackSide }));
+        outside.position.set(0, 10, OUT + 0.5 + 20); workRoom.add(outside);
+
+        // the bedroom wall far behind the person
+        const bedroom = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshBasicMaterial({ fog: false, map: tex(2048, 910, (g, w, h) => {
+            const X = (x) => (x + 45) / 90 * w, Y = (y) => (28 - y) / 40 * h, S = w / 90;   // room units -> canvas pixels
+            let grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#0c0a14'); grd.addColorStop(1, '#07060b');
+            g.fillStyle = grd; g.fillRect(0, 0, w, h);
+            // window with the night sky (left)
+            g.fillStyle = '#0d1634'; g.fillRect(X(-34), Y(21), 18 * S, 15 * S);
+            for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(232,220,255,' + (0.3 + Math.random() * 0.6).toFixed(2) + ')'; g.fillRect(X(-34) + Math.random() * 18 * S, Y(21) + Math.random() * 15 * S, 2, 2); }
+            g.fillStyle = '#e8e2ff'; g.beginPath(); g.arc(X(-21), Y(18), 1.3 * S, 0, Math.PI * 2); g.fill();
+            g.fillStyle = 'rgba(120,110,200,.25)'; g.beginPath(); g.arc(X(-21), Y(18), 3 * S, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#1d1a28'; g.lineWidth = 0.6 * S; g.strokeRect(X(-34), Y(21), 18 * S, 15 * S);
+            g.beginPath(); g.moveTo(X(-25), Y(21)); g.lineTo(X(-25), Y(6)); g.moveTo(X(-34), Y(13.5)); g.lineTo(X(-16), Y(13.5)); g.stroke();
+            // lamp with a warm glow (right)
+            grd = g.createRadialGradient(X(27), Y(9), 0, X(27), Y(9), 16 * S); grd.addColorStop(0, 'rgba(255,179,107,.32)'); grd.addColorStop(1, 'rgba(255,179,107,0)');
+            g.fillStyle = grd; g.fillRect(0, 0, w, h);
+            g.fillStyle = '#3a2a1c'; g.beginPath(); g.moveTo(X(24.5), Y(11)); g.lineTo(X(29.5), Y(11)); g.lineTo(X(28.5), Y(7.5)); g.lineTo(X(25.5), Y(7.5)); g.closePath(); g.fill();
+            g.fillStyle = '#ffcf94'; g.fillRect(X(25.5), Y(7.6), 3 * S, 0.3 * S);
+            g.fillStyle = '#15121a'; g.fillRect(X(26.8), Y(7.5), 0.4 * S, 6 * S); g.fillRect(X(25.5), Y(1.5), 3 * S, 0.5 * S);
+            // shelf with books (upper right)
+            g.fillStyle = '#16131d'; g.fillRect(X(10), Y(16), 16 * S, 0.6 * S);
+            const books = ['#3b2f5c', '#2b3a5a', '#4a2f45', '#2f4a44', '#5a4a2b', '#352b55'];
+            for (let i = 0, x = 11; x < 24; i++) { const bw = 0.8 + (i % 3) * 0.35, bh = 2.4 + (i % 4) * 0.5; g.fillStyle = books[i % books.length]; g.fillRect(X(x), Y(16 + bh), bw * S, bh * S); x += bw + 0.15; }
+            // a Flecha poster (left of center)
+            g.fillStyle = '#121019'; g.fillRect(X(-12), Y(19), 7 * S, 9 * S);
+            g.strokeStyle = 'rgba(212,165,255,.55)'; g.lineWidth = 0.25 * S; g.strokeRect(X(-12), Y(19), 7 * S, 9 * S);
+            g.strokeStyle = '#d4a5ff'; g.lineWidth = 0.5 * S; g.lineCap = 'round'; g.lineJoin = 'round';
+            g.beginPath(); g.moveTo(X(-10), Y(17)); g.lineTo(X(-7.5), Y(14.5)); g.lineTo(X(-10), Y(12)); g.stroke();
+            // the edge of the bed (lower right)
+            g.fillStyle = '#120f18'; g.fillRect(X(16), Y(-2), 40 * S, 12 * S);
+            g.fillStyle = '#1d1828'; g.fillRect(X(16), Y(-2), 40 * S, 1.2 * S);
+            // the screen's glow spilling into the room
+            grd = g.createRadialGradient(X(0), Y(3), 0, X(0), Y(3), 34 * S); grd.addColorStop(0, 'rgba(140,120,255,.22)'); grd.addColorStop(1, 'rgba(140,120,255,0)');
+            g.fillStyle = grd; g.fillRect(0, 0, w, h);
         }) }));
-        back.position.set(0, 3.6, D / 2 - 0.05); back.rotation.y = Math.PI; workRoom.add(back);
+        bedroom.position.set(0, 8, OUT + 29); bedroom.rotation.y = Math.PI; workRoom.add(bedroom);
+
+        // the person at the computer, facing the screen and lit by it
+        const person = new THREE.Mesh(new THREE.PlaneGeometry(16, 18), new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, map: tex(1024, 1152, (g, w, h) => {
+            const cx = w / 2;
+            // shoulders and chest
+            g.beginPath();
+            g.moveTo(0, h); g.bezierCurveTo(w * 0.02, h * 0.7, w * 0.16, h * 0.6, w * 0.36, h * 0.57);
+            g.lineTo(w * 0.42, h * 0.5); g.lineTo(w * 0.58, h * 0.5); g.lineTo(w * 0.64, h * 0.57);
+            g.bezierCurveTo(w * 0.84, h * 0.6, w * 0.98, h * 0.7, w, h); g.closePath();
+            let grd = g.createLinearGradient(0, h * 0.55, 0, h); grd.addColorStop(0, '#1d1830'); grd.addColorStop(1, '#09080d');
+            g.fillStyle = grd; g.fill();
+            g.strokeStyle = 'rgba(160,140,255,.35)'; g.lineWidth = 6; g.stroke();
+            // head
+            g.beginPath(); g.ellipse(cx, h * 0.3, w * 0.16, h * 0.2, 0, 0, Math.PI * 2);
+            grd = g.createRadialGradient(cx, h * 0.33, 10, cx, h * 0.3, w * 0.2); grd.addColorStop(0, '#3d3560'); grd.addColorStop(0.7, '#1c1830'); grd.addColorStop(1, '#0c0a14');
+            g.fillStyle = grd; g.fill();
+            g.strokeStyle = 'rgba(180,160,255,.45)'; g.lineWidth = 5; g.stroke();
+            // hair
+            g.beginPath(); g.ellipse(cx, h * 0.19, w * 0.165, h * 0.1, 0, Math.PI, 0); g.lineTo(cx + w * 0.165, h * 0.23);
+            g.quadraticCurveTo(cx, h * 0.15, cx - w * 0.165, h * 0.23); g.closePath(); g.fillStyle = '#0a0910'; g.fill();
+            // glasses catching the screen's light
+            g.fillStyle = 'rgba(200,180,255,.28)'; g.strokeStyle = 'rgba(212,165,255,.6)'; g.lineWidth = 4;
+            [-1, 1].forEach(sd => { g.beginPath(); if (g.roundRect) g.roundRect(cx + sd * w * 0.075 - w * 0.06, h * 0.28, w * 0.12, h * 0.055, 12); else g.rect(cx + sd * w * 0.075 - w * 0.06, h * 0.28, w * 0.12, h * 0.055); g.fill(); g.stroke(); });
+            g.beginPath(); g.moveTo(cx - w * 0.015, h * 0.3); g.lineTo(cx + w * 0.015, h * 0.3); g.stroke();
+        }) }));
+        person.position.set(0, 1, OUT + 17); person.rotation.y = Math.PI; workRoom.add(person);
+
+        // the desk, keyboard and a mug (giant, from inside the computer)
+        const outLight = new THREE.PointLight(0x8f86ff, 2.2, 22, 0); outLight.position.set(0, 4, OUT + 2); workRoom.add(outLight);
+        const desk = new THREE.Mesh(new THREE.PlaneGeometry(80, 12), new THREE.MeshLambertMaterial({ color: 0x1c1724 }));
+        desk.rotation.x = -Math.PI / 2; desk.position.set(0, -0.6, OUT + 6.2); workRoom.add(desk);
+        const kbBase = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.4, 6.2), new THREE.MeshLambertMaterial({ color: 0x110e17 }));
+        kbBase.position.set(0, -0.4, OUT + 6); workRoom.add(kbBase);
+        const keyGeo = new THREE.BoxGeometry(0.95, 0.35, 0.95), keyMat = new THREE.MeshLambertMaterial({ color: 0x1b1726, emissive: 0x1e1236 });
+        const keysMesh = new THREE.InstancedMesh(keyGeo, keyMat, 15 * 4 + 1), m4 = new THREE.Matrix4();
+        let ki = 0;
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 15; c++) { m4.makeTranslation(-7.7 + c * 1.1, -0.05, OUT + 3.6 + r * 1.1); keysMesh.setMatrixAt(ki++, m4); }
+        m4.compose(new THREE.Vector3(0, -0.05, OUT + 8.0), new THREE.Quaternion(), new THREE.Vector3(7, 1, 1)); keysMesh.setMatrixAt(ki++, m4);   // space bar
+        workRoom.add(keysMesh);
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.8, 2, 24), new THREE.MeshLambertMaterial({ color: 0x2a2140, emissive: 0x0c0818 }));
+        mug.position.set(-13, 0.4, OUT + 5); workRoom.add(mug);
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.15, 8, 16), mug.material);
+        handle.position.set(-13.95, 0.45, OUT + 5); handle.rotation.y = Math.PI / 2; workRoom.add(handle);
+
+        // the glass: the Welcome section, backward, as seen from inside the screen
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, map: tex(2048, 614, (g, w, h) => {
+            g.save(); g.translate(w, 0); g.scale(-1, 1);   // mirrored: we're looking at it from behind
+            g.fillStyle = 'rgba(10,10,14,.28)'; g.fillRect(0, 0, w, h);
+            // the + grid around the words
+            g.strokeStyle = 'rgba(212,165,255,.22)'; g.lineWidth = 2;
+            for (let y = 24; y < h; y += 44) for (let x = 24; x < w; x += 44) {
+                if (x > w * 0.17 && x < w * 0.83 && y > h * 0.14 && y < h * 0.76) continue;
+                if (x > w * 0.05 && x < w * 0.33 && y > h * 0.74 && y < h * 0.95) continue;
+                g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x + 6, y); g.moveTo(x, y - 6); g.lineTo(x, y + 6); g.stroke();
+            }
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            if ('letterSpacing' in g) g.letterSpacing = '10px';
+            g.fillStyle = 'rgba(255,255,255,.85)'; g.font = font('900', 104); g.fillText('WELCOME TO FLECHA WEB DESIGN', w / 2, h * 0.3, w * 0.78);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            const lg = g.createLinearGradient(w / 2 - 110, 0, w / 2 + 110, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, 'rgba(212,165,255,.9)'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 110, h * 0.41, 220, 4);
+            g.fillStyle = 'rgba(224,224,224,.72)'; g.font = font('400', 38);
+            ['We create purposeful, user-friendly websites for businesses, schools, and nonprofits. Our name, "Flecha"',
+             '(Spanish for "arrow"), represents our mission: to point your business or organization in the right direction and',
+             'help you move forward in the digital world.'].forEach((line, i) => g.fillText(line, w / 2, h * (0.52 + i * 0.09), w * 0.7));
+            g.strokeStyle = 'rgba(212,165,255,.6)'; g.lineWidth = 3; g.strokeRect(w * 0.07, h * 0.8, w * 0.24, h * 0.11);
+            if ('letterSpacing' in g) g.letterSpacing = '6px';
+            g.fillStyle = 'rgba(212,165,255,.85)'; g.font = font('800', 30); g.fillText('ENTER THE PORTAL AGAIN  ›', w * 0.19, h * 0.856, w * 0.22);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            // a faint sheen across the glass
+            const sh = g.createLinearGradient(0, 0, w, h); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.05)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)');
+            g.fillStyle = sh; g.fillRect(0, 0, w, h);
+            g.restore();
+        }) }));
+        glass.position.set(0, H / 2, OUT - 0.02); glass.rotation.y = Math.PI; workRoom.add(glass);
+        glass.userData = { kind: 'exit', label: 'Step back out to the website' };
+        roomClick.work.push(glass);
+        // the screen's dark bezel around the glass
+        const bezelMat = new THREE.MeshStandardMaterial({ color: 0x050407, roughness: 0.5, metalness: 0.4 });
+        [[W, 0.3, 0, H - 0.15], [W, 0.3, 0, 0.15], [0.3, H, -W / 2 + 0.15, H / 2], [0.3, H, W / 2 - 0.15, H / 2]].forEach(([bw, bh, x, y]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.2), bezelMat); b.position.set(x, y, OUT - 0.1); workRoom.add(b);
+        });
 
         // floating dust
         const dp = [];
@@ -1957,6 +2090,8 @@ function flechaPortalRoom() {
                     '<div class="prp-actions"><a class="prp-btn" href="' + esc(s.link) + '" target="_blank" rel="noopener noreferrer">Open live site ↗</a></div>');
             } else if (u.kind === 'room') {
                 goRoom(u.to);
+            } else if (u.kind === 'exit') {
+                close();   // back out through the screen
             } else if (u.kind === 'ptype') {
                 // left half = Non-E-Commerce, right half = E-Commerce
                 const want = h.uv && h.uv.x >= 0.5 ? 'ecom' : 'non';
