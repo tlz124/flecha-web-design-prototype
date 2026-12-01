@@ -5217,6 +5217,75 @@ section::before {
 
     .portal-room-panel .prp-close:hover { color: var(--text-white); }
 
+    /* the consultation form opened from the kiosk in the Contact room
+       (it uses the site's own .form-group and .submit-btn styles) */
+    .portal-room .prf {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(5, 4, 8, 0.55);
+        -webkit-backdrop-filter: blur(3px);
+                backdrop-filter: blur(3px);
+    }
+
+    .portal-room .prf[hidden] { display: none; }
+
+    .prf-box {
+        position: relative;
+        width: min(460px, calc(100% - 48px));
+        max-height: calc(100% - 120px);
+        overflow-y: auto;
+        background: rgba(18, 15, 24, 0.97);
+        border: 1px solid rgba(212, 165, 255, 0.45);
+        border-radius: 6px;
+        padding: 1.8rem 1.8rem 1.4rem;
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.6), 0 0 28px rgba(212, 165, 255, 0.18);
+        color-scheme: dark;
+    }
+
+    .prf-box h3 {
+        font-size: 1.35rem;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--text-white);
+        margin: 0 0 0.35rem;
+    }
+
+    .prf-sub {
+        color: var(--text-gray);
+        font-size: 0.88rem;
+        margin: 0 0 1.2rem;
+    }
+
+    .prf-box .form-group { margin-bottom: 0.85rem; }
+    .prf-box .form-group input,
+    .prf-box .form-group select { padding: 0.8rem 0.9rem; }
+    .prf-box .submit-btn { margin-top: 0.4rem; padding: 1rem 1.5rem; }
+    .prf-box .submit-btn:disabled { opacity: 0.7; cursor: wait; transform: none; }
+
+    .prf-close {
+        position: absolute;
+        top: 6px;
+        right: 10px;
+        background: none;
+        border: 0;
+        color: var(--text-gray);
+        font-size: 1.5rem;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .prf-close:hover { color: var(--text-white); }
+
+    .prf-status {
+        margin: 0.9rem 0 0;
+        font-size: 0.88rem;
+        line-height: 1.5;
+    }
+
     .portal-room-note {
         position: absolute;
         left: 50%;

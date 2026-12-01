@@ -1550,6 +1550,10 @@ function flechaRel(r, s) {
 //   Room 2, Pricing: the pricing stage (Pay Once on the raised top row, Monthly
 //     in front, and a sign that switches Non-E-Commerce / E-Commerce), the
 //     Contact doorway, and an "Our Work" doorway back to Room 1.
+//   Room 3, Contact: the Contact Us section in 3D. Email and phone cards (click
+//     to email or call), a kiosk that opens the consultation form right in the
+//     room (it sends through the website's own form, so requests arrive the
+//     same way), the dot shimmer on the walls, and a "Pricing" doorway back.
 // Click a doorway or walk into it to change rooms (a quick fade between them).
 // Drag to look, click the floor or use W A S D / arrow keys to walk, and the
 // Exit button or Esc returns to the page right where the visitor was.
@@ -1570,7 +1574,22 @@ function flechaPortalRoom() {
         '<div class="portal-room-hint"><kbd>Drag</kbd> look &nbsp;·&nbsp; <kbd>W A S D</kbd> or click the floor to walk &nbsp;·&nbsp; click things to explore &nbsp;·&nbsp; doorways change rooms &nbsp;·&nbsp; <kbd>Esc</kbd> exit</div>' +
         '<div class="portal-room-where" style="position:absolute;top:44px;left:20px;color:#d4a5ff;font-size:0.72rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;pointer-events:none;"></div>' +
         '<div class="portal-room-tip" hidden></div>' +
-        '<div class="portal-room-panel"><button type="button" class="prp-close" aria-label="Close">×</button><div class="prp-body"></div></div>';
+        '<div class="portal-room-panel"><button type="button" class="prp-close" aria-label="Close">×</button><div class="prp-body"></div></div>' +
+        // the consultation form, opened from the kiosk in the Contact room
+        '<div class="prf" hidden><div class="prf-box" role="dialog" aria-modal="true" aria-label="Request a consultation">' +
+            '<button type="button" class="prf-close" aria-label="Close">×</button>' +
+            '<h3>Request a Consultation</h3>' +
+            '<p class="prf-sub">Tell us how to reach you and pick a time that works for you.</p>' +
+            '<form class="prf-form">' +
+                '<div class="form-group"><input type="text" name="name" placeholder="Your Name" required pattern="[A-Za-z\\s\\-\']{2,50}" title="Please enter a valid name (letters only, 2-50 characters)"></div>' +
+                '<div class="form-group"><input type="email" name="email" placeholder="Your Email" required maxlength="100" title="Please enter a valid email address"></div>' +
+                '<div class="form-group"><input type="tel" name="phone" placeholder="Your Phone Number" required pattern="[\\d\\s\\-\\+\\(\\)]{7,15}" title="Please enter a valid phone number"></div>' +
+                '<div class="form-group"><input type="date" name="preferred_date" required aria-label="Preferred Date"></div>' +
+                '<div class="form-group"><select name="preferred_time" required aria-label="Preferred Time"></select></div>' +
+                '<button type="submit" class="submit-btn">Request Consultation <span class="arrow-icon">→</span></button>' +
+                '<p class="prf-status" hidden></p>' +
+            '</form>' +
+        '</div></div>';
     document.body.appendChild(room);
     const exitBtn = room.querySelector('.portal-room-exit');
     const tip = room.querySelector('.portal-room-tip');
@@ -1590,6 +1609,81 @@ function flechaPortalRoom() {
 
     let scene3d = null;   // built on first open
 
+    // ---- the consultation form inside the room ----
+    // It doesn't send anything itself: it fills in the website's own Contact form
+    // (#consultationForm) and submits that, so requests go through exactly the same
+    // system, and it shows that form's status message ("Thanks!...", "Booked", errors).
+    const prf = room.querySelector('.prf');
+    const prfForm = room.querySelector('.prf-form');
+    const prfStatus = room.querySelector('.prf-status');
+    const prfBtn = prfForm.querySelector('.submit-btn');
+    const pageForm = document.getElementById('consultationForm');
+    const pageStatus = document.getElementById('consultationFormStatus');
+    const pageTime = document.getElementById('preferred_time');
+    const pageDate = document.getElementById('preferred_date');
+    let formOn = false;
+
+    function copyTimes() {   // the time choices, including any marked "Booked" for the chosen day
+        if (!pageTime) return;
+        const sel = prfForm.elements.preferred_time, keep = sel.value;
+        sel.innerHTML = '';
+        Array.from(pageTime.options).forEach(o => {
+            const c = document.createElement('option');
+            c.value = o.value; c.textContent = o.textContent; c.disabled = o.disabled;
+            if (!o.value) { c.disabled = true; c.textContent = o.textContent || 'Select a Preferred Time'; }
+            sel.appendChild(c);
+        });
+        sel.value = keep && !(sel.querySelector('option[value="' + keep + '"]') || {}).disabled ? keep : '';
+    }
+    function copyStatus() {
+        if (!pageStatus) return;
+        const text = pageStatus.textContent.trim();
+        prfStatus.hidden = !text || pageStatus.style.display === 'none';
+        prfStatus.textContent = text;
+        prfStatus.style.color = pageStatus.style.color || '';
+        if (/^Thanks/i.test(text)) prfForm.reset();
+    }
+    if (pageTime) new MutationObserver(copyTimes).observe(pageTime, { subtree: true, childList: true, attributes: true, characterData: true });
+    if (pageStatus) new MutationObserver(copyStatus).observe(pageStatus, { childList: true, characterData: true, subtree: true, attributes: true });
+    const pageBtn = pageForm ? pageForm.querySelector('.submit-btn') : null;
+    if (pageBtn) new MutationObserver(() => {
+        prfBtn.disabled = pageBtn.disabled;
+        if (pageBtn.disabled) prfBtn.textContent = 'Sending...';
+        else prfBtn.innerHTML = 'Request Consultation <span class="arrow-icon">→</span>';
+    }).observe(pageBtn, { attributes: true, childList: true, subtree: true, characterData: true });
+
+    function openForm() {
+        if (!pageForm) { close('contact'); return; }   // no form on this page: go to the website's Contact section
+        hidePanel();
+        const d = prfForm.elements.preferred_date;
+        if (pageDate) { d.min = pageDate.min; d.max = pageDate.max; }
+        copyTimes();
+        prf.hidden = false; formOn = true;
+        setTimeout(() => prfForm.elements.name.focus({ preventScroll: true }), 50);
+    }
+    function closeForm() { prf.hidden = true; formOn = false; }
+    room.querySelector('.prf-close').addEventListener('click', closeForm);
+    prf.addEventListener('pointerdown', (e) => { if (e.target === prf) closeForm(); });   // click outside the box
+    prfForm.elements.preferred_date.addEventListener('change', () => {
+        if (!pageDate) return;
+        pageDate.type = 'date';
+        pageDate.value = prfForm.elements.preferred_date.value;
+        pageDate.dispatchEvent(new Event('change'));   // the website checks which times are already booked
+    });
+    prfForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!prfForm.reportValidity()) return;
+        ['name', 'email', 'phone', 'preferred_date', 'preferred_time'].forEach(n => {
+            const el = pageForm.elements[n];
+            if (!el) return;
+            if (n === 'preferred_date') el.type = 'date';
+            el.value = prfForm.elements[n].value;
+        });
+        prfStatus.hidden = true;
+        if (pageForm.requestSubmit) pageForm.requestSubmit();
+        else pageForm.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+
     function open() {
         returnFocus = document.activeElement;
         room.classList.add('is-on');
@@ -1608,7 +1702,7 @@ function flechaPortalRoom() {
     function close(thenScrollTo) {
         room.classList.remove('is-on');
         document.body.style.overflow = 'auto';
-        hidePanel();
+        hidePanel(); closeForm();
         if (scene3d) scene3d.stop();
         if (thenScrollTo) scrollToId(thenScrollTo);
         else {
@@ -1630,7 +1724,7 @@ function flechaPortalRoom() {
     });
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !room.classList.contains('is-on')) return;
-        if (panel.classList.contains('is-on')) hidePanel(); else close();
+        if (formOn) closeForm(); else if (panel.classList.contains('is-on')) hidePanel(); else close();
     });
 
     // ---- the 3D scene ----
@@ -1719,10 +1813,10 @@ function flechaPortalRoom() {
         const plusGeo = new THREE.BufferGeometry(); plusGeo.setAttribute('position', new THREE.Float32BufferAttribute(plus, 3));
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
-        // the two rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const workRoom = new THREE.Group(), priceRoom = new THREE.Group();
-        scene.add(workRoom, priceRoom);
-        const roomClick = { work: [], pricing: [] };   // what can be clicked in each room
+        // the rooms share the walls, floor and ceiling; only one room's contents show at a time
+        const workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group();
+        scene.add(workRoom, priceRoom, contactRoom);
+        const roomClick = { work: [], pricing: [], contact: [] };   // what can be clicked in each room
         let current = 'work';
         const disposables = [];
         function tex(w, h, paint) {
@@ -1881,7 +1975,7 @@ function flechaPortalRoom() {
 
         // Room 2 (Pricing): Contact doorway on the far wall, to the right of the stage (so nothing hides it)
         const DOOR_X = 7.9;
-        const contactDoor = doorway(priceRoom, DOOR_X, -D / 2, 0, 'CONTACT US', false, { kind: 'contact', label: 'Book a consultation' });
+        const contactDoor = doorway(priceRoom, DOOR_X, -D / 2, 0, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
         roomClick.pricing.push(contactDoor);
         // ...and a doorway in the entrance wall back to Our Work (behind the visitor on arrival)
         const toWork = doorway(priceRoom, 0, D / 2, Math.PI, '‹  OUR WORK', true, { kind: 'room', to: 'work', label: 'Back to Our Work' });
@@ -1890,6 +1984,108 @@ function flechaPortalRoom() {
         // Room 2's entrance wall (Room 1 has the screen there instead)
         const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
         wall2.position.set(0, H / 2 - 0.1, D / 2); priceRoom.add(wall2);
+
+        // ---- Room 3: Contact ----
+        // The Contact Us section in 3D: title on the far wall, Email and Phone cards
+        // (click to email or call), a kiosk that opens the consultation form, the
+        // dot shimmer on the walls, and a doorway back to Pricing.
+        const EMAIL = 'TZwahlen@Flecha-WebDesign.com', PHONE = '(480) 995-7487', PHONE_HREF = 'tel:+14809957487';
+        const wall3 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
+        wall3.position.set(0, H / 2 - 0.1, D / 2); contactRoom.add(wall3);
+        const toPricingBack = doorway(contactRoom, 0, D / 2, Math.PI, '‹  PRICING', true, { kind: 'room', to: 'pricing', label: 'Back to Pricing' });
+        roomClick.contact.push(toPricingBack);
+
+        // the dot shimmer (like the website's Contact section): purple dots on the walls,
+        // brightest toward the middle, with a soft light sweeping across every few seconds
+        const backDots = liveTex(1000, 300), sideDots = liveTex(1500, 300);
+        function paintDots(lt, t, phase) {
+            lt.paint((g, w, h) => {
+                const GAP = 15, PERIOD = 7, pos = (((t + phase) % PERIOD) / PERIOD) * (w + h + 400) - 200;
+                for (let y = GAP / 2; y < h; y += GAP) for (let x = GAP / 2; x < w; x += GAP) {
+                    const k = Math.max(0, 1 - Math.hypot((x - w / 2) / (w * 0.6), (y - h * 0.55) / (h * 0.9)));
+                    const swp = Math.max(0, 1 - Math.abs(x + y - pos) / 110);
+                    const a = Math.min(1, 0.14 + 0.5 * k * k + 0.65 * swp * swp * (0.35 + 0.65 * k));
+                    const r = 1.6 + 1.2 * k + 0.9 * swp;
+                    g.fillStyle = 'rgba(212,165,255,' + a.toFixed(2) + ')';
+                    g.fillRect(x - r / 2, y - r / 2, r, r);
+                }
+            });
+        }
+        paintDots(backDots, 0, 0); paintDots(sideDots, 0, 2);
+        const dotMat = (lt) => new THREE.MeshBasicMaterial({ map: lt.tex, transparent: true, depthWrite: false });
+        const backWallDots = new THREE.Mesh(new THREE.PlaneGeometry(W, H), dotMat(backDots));
+        backWallDots.position.set(0, H / 2, -D / 2 + 0.03); contactRoom.add(backWallDots);
+        [-1, 1].forEach(sd => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(D, H), dotMat(sideDots));
+            m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; contactRoom.add(m);
+        });
+
+        // title on the far wall
+        const contactTitle = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.35), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(1200, 180, (g, w, h) => {
+            g.fillStyle = 'rgba(8,7,12,.92)'; g.fillRect(0, 0, w, h);
+            g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = font('900', 96);
+            if ('letterSpacing' in g) g.letterSpacing = '10px';
+            g.fillText('CONTACT US', w / 2, h * 0.44);
+            const lg = g.createLinearGradient(w / 2 - 120, 0, w / 2 + 120, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, '#d4a5ff'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 120, h * 0.84, 240, 5);
+        }) }));
+        contactTitle.position.set(0, 4.75, -D / 2 + 0.06); contactRoom.add(contactTitle);
+
+        // "Get in touch": Email and Phone cards on the left of the far wall
+        const touch = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.55), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(700, 92, (g, w, h) => {
+            g.fillStyle = 'rgba(8,7,12,.9)'; g.fillRect(0, 0, w, h);
+            g.fillStyle = '#fff'; g.font = font('800', 50); g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = '5px';
+            g.fillText('GET IN TOUCH', 10, h / 2 + 2);
+        }) }));
+        touch.position.set(-5.6, 3.55, -D / 2 + 0.06); contactRoom.add(touch);
+        function contactCard(y, label, value, href, tipText) {
+            const card = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.15), new THREE.MeshBasicMaterial({ fog: false, map: tex(1110, 172, (g, w, h) => {
+                g.fillStyle = '#16131c'; g.fillRect(0, 0, w, h);
+                g.fillStyle = '#e8ccff'; g.font = font('800', 34); g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = '4px';
+                g.fillText(label, 36, 50);
+                if ('letterSpacing' in g) g.letterSpacing = '0px';
+                g.fillStyle = '#fff'; g.font = font('600', 54); g.fillText(value, 36, 118, w - 72);
+            }) }));
+            card.position.set(-5.6, y, -D / 2 + 0.07); contactRoom.add(card);
+            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(7.4, 1.15, 0.02)), new THREE.LineBasicMaterial({ color: 0x3a3a3a }));
+            edge.position.copy(card.position); contactRoom.add(edge);
+            card.userData = { kind: 'link', href: href, glow: edge, label: tipText };
+            roomClick.contact.push(card);
+        }
+        contactCard(2.6, 'EMAIL:', EMAIL, 'mailto:' + EMAIL, 'Email us');
+        contactCard(1.2, 'PHONE:', PHONE, PHONE_HREF, 'Call us');
+
+        // the consultation kiosk: a glowing screen on a stand; click it to open the form
+        const KIOSK = { x: 4.6, z: -9.5 };
+        const kiosk = new THREE.Group(); kiosk.position.set(KIOSK.x, 0, KIOSK.z); contactRoom.add(kiosk);
+        const kStand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.5, 12), new THREE.MeshStandardMaterial({ color: 0x2a2236, metalness: 0.5, roughness: 0.4 }));
+        kStand.position.y = 0.75; kiosk.add(kStand);
+        const kFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.1, 32), new THREE.MeshStandardMaterial({ color: 0x17131f, metalness: 0.4, roughness: 0.5 }));
+        kFoot.position.y = 0.05; kiosk.add(kFoot);
+        const kRing = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.035, 8, 64), new THREE.MeshBasicMaterial({ color: PURPLE }));
+        kRing.rotation.x = Math.PI / 2; kRing.position.y = 0.03; kiosk.add(kRing);
+        const kScreen = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6), new THREE.MeshBasicMaterial({ fog: false, map: tex(680, 520, (g, w, h) => {
+            g.fillStyle = '#1a1622'; g.fillRect(0, 0, w, h);
+            g.fillStyle = '#fff'; g.font = font('800', 34); g.textAlign = 'center'; if ('letterSpacing' in g) g.letterSpacing = '3px';
+            g.fillText('REQUEST A CONSULTATION', w / 2, 62, w - 40);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            g.textAlign = 'left'; g.font = font('400', 24);
+            ['Your Name', 'Your Email', 'Your Phone Number', 'Preferred Date', 'Preferred Time'].forEach((ph, i) => {
+                const y = 96 + i * 62;
+                g.fillStyle = '#0a0a0a'; g.fillRect(40, y, w - 80, 46);
+                g.strokeStyle = '#3a3a3a'; g.lineWidth = 2; g.strokeRect(40, y, w - 80, 46);
+                g.fillStyle = '#a0a0a0'; g.fillText(ph, 56, y + 31);
+            });
+            g.fillStyle = '#d4a5ff'; g.fillRect(40, 418, w - 80, 66);
+            g.fillStyle = '#000'; g.font = font('800', 28); g.textAlign = 'center'; if ('letterSpacing' in g) g.letterSpacing = '3px';
+            g.fillText('CLICK TO BOOK  →', w / 2, 461);
+        }) }));
+        kScreen.position.set(0, 2.55, 0); kScreen.rotation.x = -0.12; kiosk.add(kScreen);
+        const kFrame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(3.55, 2.75, 0.08)), new THREE.LineBasicMaterial({ color: PURPLE }));
+        kFrame.position.copy(kScreen.position); kFrame.rotation.copy(kScreen.rotation); kiosk.add(kFrame);
+        const kLight = new THREE.PointLight(PURPLE, 1.4, 8, 0); kLight.position.set(0, 2.6, 1.2); kiosk.add(kLight);
+        kScreen.userData = { kind: 'form', glow: kFrame, label: 'Request a consultation' };
+        roomClick.contact.push(kScreen);
 
         // ---- Room 1's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
@@ -2035,7 +2231,7 @@ function flechaPortalRoom() {
         const me = { x: 0, z: 0, yaw: 0, pitch: 0, tx: null, tz: null };
         const keys = {};
         const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-        let hover = null, down = null, dragging = false, running = false, last = 0, intro = 0;
+        let hover = null, down = null, dragging = false, running = false, last = 0, intro = 0, lastDots = 0;
 
         function pick(ev) {
             const r = cvs.getBoundingClientRect();
@@ -2090,6 +2286,10 @@ function flechaPortalRoom() {
                     '<div class="prp-actions"><a class="prp-btn" href="' + esc(s.link) + '" target="_blank" rel="noopener noreferrer">Open live site ↗</a></div>');
             } else if (u.kind === 'room') {
                 goRoom(u.to);
+            } else if (u.kind === 'form') {
+                openForm();
+            } else if (u.kind === 'link') {
+                window.location.href = u.href;   // opens their email app / phone
             } else if (u.kind === 'exit') {
                 close();   // back out through the screen
             } else if (u.kind === 'ptype') {
@@ -2109,7 +2309,8 @@ function flechaPortalRoom() {
         cvs.addEventListener('pointerleave', () => { if (!down) setHover(null); });
 
         window.addEventListener('keydown', (e) => {
-            if (!running) return;
+            if (!running || formOn) return;
+            if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing in the form
             const k = e.key.toLowerCase();
             if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys[k] = true; e.preventDefault(); }
         });
@@ -2121,7 +2322,8 @@ function flechaPortalRoom() {
             camera.updateProjectionMatrix();
         });
 
-        function blocked(x, z) {   // pricing room: keep out of the stage and the front pedestals
+        function blocked(x, z) {   // keep out of the pricing stage and pedestals, and the contact kiosk
+            if (current === 'contact') return Math.hypot(x - KIOSK.x, z - KIOSK.z) < 1.5;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
             if (Math.abs(z - ROWS[1].z) < 1.2) for (let i = 0; i < 3; i++) if (Math.abs(x - (i - 1) * SPACING) < 1.2) return true;
@@ -2138,10 +2340,13 @@ function flechaPortalRoom() {
             current = name;
             workRoom.visible = name === 'work';
             priceRoom.visible = name === 'pricing';
-            where.textContent = name === 'work' ? 'Room 1 of 2 · Our Work' : 'Room 2 of 2 · Pricing';
+            contactRoom.visible = name === 'contact';
+            where.textContent = { work: 'Room 1 of 3 · Our Work', pricing: 'Room 2 of 3 · Pricing', contact: 'Room 3 of 3 · Contact' }[name];
         }
-        function placeIn(name, fromPricing) {
-            if (name === 'work' && fromPricing) Object.assign(me, { x: 0, z: -11.5, yaw: Math.PI, pitch: -0.05 });   // just inside the Pricing doorway, facing back into the room
+        function placeIn(name, from) {
+            // going back: arrive just inside the doorway you came through, facing into the room
+            if (name === 'work' && from === 'pricing') Object.assign(me, { x: 0, z: -11.5, yaw: Math.PI, pitch: -0.05 });
+            else if (name === 'pricing' && from === 'contact') Object.assign(me, { x: DOOR_X, z: -11.5, yaw: Math.PI, pitch: -0.05 });
             else Object.assign(me, START);
             me.tx = null; marker.material.opacity = 0;
         }
@@ -2150,11 +2355,11 @@ function flechaPortalRoom() {
             switching = true;
             hidePanel(); if (hover) setHover(null);
             for (const k in keys) keys[k] = false;
-            const fromPricing = current === 'pricing';
+            const from = current;
             const wait = reduceMotion.matches ? 0 : 350;
             fade.style.opacity = '1';
             setTimeout(() => {
-                setRoom(name); placeIn(name, fromPricing); intro = 1;
+                setRoom(name); placeIn(name, from); intro = 1;
                 fade.style.opacity = '0';
                 setTimeout(() => { switching = false; }, wait);
             }, wait);
@@ -2182,9 +2387,12 @@ function flechaPortalRoom() {
             nz = Math.max(-D / 2 + 0.8, Math.min(D / 2 - 0.8, nz));
             if (!blocked(nx, nz)) { me.x = nx; me.z = nz; } else { me.tx = null; marker.material.opacity = 0; }
             // walking into a doorway changes rooms
-            if (!switching && Math.abs(me.x) < 1.4) {
-                if (current === 'work' && me.z < -D / 2 + 1.0) goRoom('pricing');
-                else if (current === 'pricing' && me.z > D / 2 - 1.0) goRoom('work');
+            if (!switching) {
+                const farWall = me.z < -D / 2 + 1.0, nearWall = me.z > D / 2 - 1.0, mid = Math.abs(me.x) < 1.4;
+                if (current === 'work' && farWall && mid) goRoom('pricing');
+                else if (current === 'pricing' && nearWall && mid) goRoom('work');
+                else if (current === 'pricing' && farWall && Math.abs(me.x - DOOR_X) < 1.4) goRoom('contact');
+                else if (current === 'contact' && nearWall && mid) goRoom('pricing');
             }
 
             intro = Math.min(1, intro + dt / 1.6);   // glide in through the doorway
@@ -2199,6 +2407,7 @@ function flechaPortalRoom() {
             if (!reduceMotion.matches) {
                 gems.forEach((g, i) => { g.rotation.y = t * 0.6 + i; g.rotation.x = Math.sin(t * 0.5 + i) * 0.2; g.position.y = g.userData.baseY + Math.sin(t * 1.4 + i) * 0.12; });
                 dust.rotation.y = t * 0.01;
+                if (current === 'contact' && now - lastDots > 33) { lastDots = now; paintDots(backDots, t, 0); paintDots(sideDots, t, 2); }
             }
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
             renderer.render(scene, camera);
@@ -2222,6 +2431,7 @@ function flechaPortalRoom() {
                 running = false;
                 for (const k in keys) keys[k] = false;
                 if (hover) setHover(null);
+                closeForm();
             }
         };
     }
