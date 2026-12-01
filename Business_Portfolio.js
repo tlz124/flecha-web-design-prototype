@@ -1541,19 +1541,20 @@ function flechaRel(r, s) {
 // Opened by the Enter button in "Welcome to Flecha Web Design". Two full-screen
 // dark purple rooms built with three.js (loaded at the bottom of index.html),
 // one thing at a time:
-//   Room 1, Our Work: the portfolio sites hang on the side walls (click one to
-//     open the live site). A glowing "Pricing" doorway on the far wall leads on.
+//   Room 1, Our Work (the hub): the portfolio sites hang on the side walls (click
+//     one to open the live site). Two doorways lead straight to the other rooms:
+//     "Pricing" on the far wall and "Contact Us" on the right wall.
 //     The wall behind the visitor is the computer screen they stepped through:
 //     the Welcome section shows on it backward (seen from inside the glass), and
 //     through it is the real world: a dim bedroom and the person at their desk,
 //     lit by the screen. Clicking the screen goes back to the website.
 //   Room 2, Pricing: the pricing stage (Pay Once on the raised top row, Monthly
 //     in front, and a sign that switches Non-E-Commerce / E-Commerce), the
-//     Contact doorway, and an "Our Work" doorway back to Room 1.
+//     Contact Us doorway, and an "Our Work" doorway back to Room 1.
 //   Room 3, Contact: the Contact Us section in 3D. Email and phone cards (click
 //     to email or call), a kiosk that opens the consultation form right in the
 //     room (it sends through the website's own form, so requests arrive the
-//     same way), the dot shimmer on the walls, and a "Pricing" doorway back.
+//     same way), the dot shimmer on the walls, and an "Our Work" doorway back.
 // Click a doorway or walk into it to change rooms (a quick fade between them).
 // Drag to look, click the floor or use W A S D / arrow keys to walk, and the
 // Exit button or Esc returns to the page right where the visitor was.
@@ -1969,9 +1970,13 @@ function flechaPortalRoom() {
             return door;
         }
 
-        // Room 1 (Our Work): the doorway on the far wall leads to Pricing
+        // Room 1 (Our Work) is the hub: the doorway on the far wall leads to Pricing...
         const toPricing = doorway(workRoom, 0, -D / 2, 0, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
         roomClick.work.push(toPricing);
+        // ...and a Contact Us doorway on the right wall, past the last website demo
+        const WORK_CONTACT_Z = -12.6;
+        const toContact = doorway(workRoom, W / 2, WORK_CONTACT_Z, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
+        roomClick.work.push(toContact);
 
         // Room 2 (Pricing): Contact doorway on the far wall, to the right of the stage (so nothing hides it)
         const DOOR_X = 7.9;
@@ -1988,12 +1993,12 @@ function flechaPortalRoom() {
         // ---- Room 3: Contact ----
         // The Contact Us section in 3D: title on the far wall, Email and Phone cards
         // (click to email or call), a kiosk that opens the consultation form, the
-        // dot shimmer on the walls, and a doorway back to Pricing.
+        // dot shimmer on the walls, and a doorway back to Our Work.
         const EMAIL = 'TZwahlen@Flecha-WebDesign.com', PHONE = '(480) 995-7487', PHONE_HREF = 'tel:+14809957487';
         const wall3 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
         wall3.position.set(0, H / 2 - 0.1, D / 2); contactRoom.add(wall3);
-        const toPricingBack = doorway(contactRoom, 0, D / 2, Math.PI, '‹  PRICING', true, { kind: 'room', to: 'pricing', label: 'Back to Pricing' });
-        roomClick.contact.push(toPricingBack);
+        const toWorkFromContact = doorway(contactRoom, 0, D / 2, Math.PI, '‹  OUR WORK', true, { kind: 'room', to: 'work', label: 'Back to Our Work' });
+        roomClick.contact.push(toWorkFromContact);
 
         // the dot shimmer (like the website's Contact section): purple dots on the walls,
         // brightest toward the middle, with a soft light sweeping across every few seconds
@@ -2341,11 +2346,12 @@ function flechaPortalRoom() {
             workRoom.visible = name === 'work';
             priceRoom.visible = name === 'pricing';
             contactRoom.visible = name === 'contact';
-            where.textContent = { work: 'Room 1 of 3 · Our Work', pricing: 'Room 2 of 3 · Pricing', contact: 'Room 3 of 3 · Contact' }[name];
+            where.textContent = { work: 'Our Work', pricing: 'Pricing', contact: 'Contact' }[name];
         }
         function placeIn(name, from) {
             // going back: arrive just inside the doorway you came through, facing into the room
             if (name === 'work' && from === 'pricing') Object.assign(me, { x: 0, z: -11.5, yaw: Math.PI, pitch: -0.05 });
+            else if (name === 'work' && from === 'contact') Object.assign(me, { x: W / 2 - 2.5, z: WORK_CONTACT_Z, yaw: Math.PI / 2, pitch: -0.05 });
             else if (name === 'pricing' && from === 'contact') Object.assign(me, { x: DOOR_X, z: -11.5, yaw: Math.PI, pitch: -0.05 });
             else Object.assign(me, START);
             me.tx = null; marker.material.opacity = 0;
@@ -2392,7 +2398,8 @@ function flechaPortalRoom() {
                 if (current === 'work' && farWall && mid) goRoom('pricing');
                 else if (current === 'pricing' && nearWall && mid) goRoom('work');
                 else if (current === 'pricing' && farWall && Math.abs(me.x - DOOR_X) < 1.4) goRoom('contact');
-                else if (current === 'contact' && nearWall && mid) goRoom('pricing');
+                else if (current === 'work' && me.x > W / 2 - 1.0 && Math.abs(me.z - WORK_CONTACT_Z) < 1.4) goRoom('contact');
+                else if (current === 'contact' && nearWall && mid) goRoom('work');
             }
 
             intro = Math.min(1, intro + dt / 1.6);   // glide in through the doorway
