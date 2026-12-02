@@ -1538,23 +1538,28 @@ function flechaRel(r, s) {
 }
 
 // ===== Portal Rooms: a 3D gallery behind the Welcome doors (desktop only) =====
-// Opened by the Enter button in "Welcome to Flecha Web Design". Two full-screen
+// Opened by the Enter button in "Welcome to Flecha Web Design". Full-screen
 // dark purple rooms built with three.js (loaded at the bottom of index.html),
-// one thing at a time:
-//   Room 1, Our Work (the hub): the portfolio sites hang on the side walls (click
-//     one to open the live site). Two doorways lead straight to the other rooms:
-//     "Pricing" on the far wall and "Contact Us" on the right wall.
+// one thing at a time, in the same order as the website:
+//   Welcome (the first room, and the hub): "Welcome to Flecha Web Design" and the
+//     mission on the far wall, the 3D Flecha logo (FlechaWebDesign_Logo.glb, next
+//     to index.html) floating in front of it, the plus grid on the walls, and a
+//     doorway to each room: "Our Work" on the left wall, "Pricing" and
+//     "Contact Us" on the right wall.
 //     The wall behind the visitor is the computer screen they stepped through:
 //     the Welcome section shows on it backward (seen from inside the glass), and
 //     through it is the real world: a dim bedroom and the person at their desk,
 //     lit by the screen. Clicking the screen goes back to the website.
-//   Room 2, Pricing: the pricing stage (Pay Once on the raised top row, Monthly
+//   Our Work: the portfolio sites hang on the side walls (click one to open the
+//     live site), doorways to Pricing (far wall) and Contact Us (right wall), and
+//     a "Welcome" doorway back.
+//   Pricing: the pricing stage (Pay Once on the raised top row, Monthly
 //     in front, and a sign that switches Non-E-Commerce / E-Commerce), the
-//     Contact Us doorway, and an "Our Work" doorway back to Room 1.
-//   Room 3, Contact: the Contact Us section in 3D. Email and phone cards (click
+//     Contact Us and Our Work doorways, and a "Welcome" doorway back.
+//   Contact: the Contact Us section in 3D. Email and phone cards (click
 //     to email or call), a kiosk that opens the consultation form right in the
 //     room (it sends through the website's own form, so requests arrive the
-//     same way), the dot shimmer on the walls, and an "Our Work" doorway back.
+//     same way), the dot shimmer on the walls, and a "Welcome" doorway back.
 // Click a doorway or walk into it to change rooms (a quick fade between them).
 // Drag to look, click the floor or use W A S D / arrow keys to walk, and the
 // Exit button or Esc returns to the page right where the visitor was.
@@ -1815,10 +1820,13 @@ function flechaPortalRoom() {
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
         // the rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group();
-        scene.add(workRoom, priceRoom, contactRoom);
-        const roomClick = { work: [], pricing: [], contact: [] };   // what can be clicked in each room
-        let current = 'work';
+        const welcomeRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group();
+        scene.add(welcomeRoom, workRoom, priceRoom, contactRoom);
+        const ROOMS = { welcome: welcomeRoom, work: workRoom, pricing: priceRoom, contact: contactRoom };
+        const ROOM_NAMES = { welcome: 'Welcome', work: 'Our Work', pricing: 'Pricing', contact: 'Contact' };
+        const roomClick = { welcome: [], work: [], pricing: [], contact: [] };   // what can be clicked in each room
+        const exits = [];   // every doorway: which room it's in, where it is, and where it leads
+        let current = 'welcome';
         const disposables = [];
         function tex(w, h, paint) {
             const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1967,38 +1975,47 @@ function flechaPortalRoom() {
             }) }));
             sign.position.set(0, 4.7, 0.05); g.add(sign);
             door.userData = Object.assign({ glow: frameLines }, userData);
+            // remember it for walking through, and for arriving here from the room it leads to
+            const roomName = Object.keys(ROOMS).find(k => ROOMS[k] === group);
+            exits.push({ room: roomName, to: userData.to, x: x, z: wallZ, nx: Math.sin(rotY), nz: Math.cos(rotY) });
+            roomClick[roomName].push(door);
             return door;
         }
 
-        // Room 1 (Our Work) is the hub: the doorway on the far wall leads to Pricing...
-        const toPricing = doorway(workRoom, 0, -D / 2, 0, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
-        roomClick.work.push(toPricing);
-        // ...and a Contact Us doorway on the right wall, past the last website demo
-        const WORK_CONTACT_Z = -12.6;
-        const toContact = doorway(workRoom, W / 2, WORK_CONTACT_Z, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
-        roomClick.work.push(toContact);
+        // Welcome (the hub): Our Work on the left wall; Pricing, then Contact Us, on the right wall
+        // (left to right around the room, the same order as the website)
+        doorway(welcomeRoom, -W / 2, -9, Math.PI / 2, 'OUR WORK  ›', false, { kind: 'room', to: 'work', label: 'Go to Our Work' });
+        doorway(welcomeRoom, W / 2, -9, -Math.PI / 2, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
+        doorway(welcomeRoom, W / 2, -1.5, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
 
-        // Room 2 (Pricing): Contact doorway on the far wall, to the right of the stage (so nothing hides it)
+        // Our Work: the doorway on the far wall leads to Pricing...
+        doorway(workRoom, 0, -D / 2, 0, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
+        // ...a Contact Us doorway on the right wall, past the last website demo...
+        doorway(workRoom, W / 2, -12.6, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
+        // ...and one back to Welcome in the entrance wall (behind the visitor on arrival)
+        doorway(workRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
+
+        // Pricing: Contact Us on the far wall right of the stage (so nothing hides it), Our Work on the left wall
         const DOOR_X = 7.9;
-        const contactDoor = doorway(priceRoom, DOOR_X, -D / 2, 0, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
-        roomClick.pricing.push(contactDoor);
-        // ...and a doorway in the entrance wall back to Our Work (behind the visitor on arrival)
-        const toWork = doorway(priceRoom, 0, D / 2, Math.PI, '‹  OUR WORK', true, { kind: 'room', to: 'work', label: 'Back to Our Work' });
-        roomClick.pricing.push(toWork);
+        doorway(priceRoom, DOOR_X, -D / 2, 0, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
+        doorway(priceRoom, -W / 2, -9, Math.PI / 2, 'OUR WORK  ›', false, { kind: 'room', to: 'work', label: 'Go to Our Work' });
+        // ...and one back to Welcome in the entrance wall
+        doorway(priceRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
 
-        // Room 2's entrance wall (Room 1 has the screen there instead)
-        const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
-        wall2.position.set(0, H / 2 - 0.1, D / 2); priceRoom.add(wall2);
+        // plain entrance walls for Our Work and Pricing (Welcome has the screen there instead)
+        [workRoom, priceRoom].forEach(grp => {
+            const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
+            wall.position.set(0, H / 2 - 0.1, D / 2); grp.add(wall);
+        });
 
         // ---- Room 3: Contact ----
         // The Contact Us section in 3D: title on the far wall, Email and Phone cards
         // (click to email or call), a kiosk that opens the consultation form, the
-        // dot shimmer on the walls, and a doorway back to Our Work.
+        // dot shimmer on the walls, and a doorway back to Welcome.
         const EMAIL = 'TZwahlen@Flecha-WebDesign.com', PHONE = '(480) 995-7487', PHONE_HREF = 'tel:+14809957487';
         const wall3 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
         wall3.position.set(0, H / 2 - 0.1, D / 2); contactRoom.add(wall3);
-        const toWorkFromContact = doorway(contactRoom, 0, D / 2, Math.PI, '‹  OUR WORK', true, { kind: 'room', to: 'work', label: 'Back to Our Work' });
-        roomClick.contact.push(toWorkFromContact);
+        doorway(contactRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
 
         // the dot shimmer (like the website's Contact section): purple dots on the walls,
         // brightest toward the middle, with a soft light sweeping across every few seconds
@@ -2092,7 +2109,123 @@ function flechaPortalRoom() {
         kScreen.userData = { kind: 'form', glow: kFrame, label: 'Request a consultation' };
         roomClick.contact.push(kScreen);
 
-        // ---- Room 1's entrance wall: the computer screen, seen from the inside ----
+        // ---- Welcome: the first room (and the hub) ----
+        // Like the website's Welcome section: the title and the mission on the far
+        // wall with the plus grid around them (on every wall here), and the 3D Flecha
+        // logo floating in front, over a glowing ring.
+        const MISSION = [
+            'We create purposeful, user-friendly websites for businesses, schools, and nonprofits.',
+            'Our name, "Flecha" (Spanish for "arrow"), represents our mission: to point your business',
+            'or organization in the right direction and help you move forward in the digital world.'
+        ];
+        // a wall of tiny + marks; clear = [left, top, right, bottom] (0..1) kept empty around the words
+        function plusWall(w, h, clear) {
+            return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: tex(w, h, (g) => {
+                g.strokeStyle = 'rgba(212,165,255,.34)'; g.lineWidth = 2;
+                for (let y = 20; y < h; y += 40) for (let x = 20; x < w; x += 40) {
+                    if (clear && x > clear[0] * w && x < clear[2] * w && y > clear[1] * h && y < clear[3] * h) continue;
+                    g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x + 6, y); g.moveTo(x, y - 6); g.lineTo(x, y + 6); g.stroke();
+                }
+            }) });
+        }
+        const welcomeBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.13, 0.03, 0.87, 0.5]));
+        welcomeBack.position.set(0, H / 2, -D / 2 + 0.03); welcomeRoom.add(welcomeBack);
+        const welcomeSide = plusWall(2400, 480);
+        [-1, 1].forEach(sd => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(D, H), welcomeSide);
+            m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; welcomeRoom.add(m);
+        });
+
+        const welcomeTitle = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.3), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2100, 195, (g, w, h) => {
+            g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = font('900', 100);
+            if ('letterSpacing' in g) g.letterSpacing = '10px';
+            g.fillText('WELCOME TO FLECHA WEB DESIGN', w / 2, h * 0.42, w - 40);
+            const lg = g.createLinearGradient(w / 2 - 140, 0, w / 2 + 140, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, '#d4a5ff'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 140, h * 0.86, 280, 6);
+        }) }));
+        welcomeTitle.position.set(0, 5.1, -D / 2 + 0.06); welcomeRoom.add(welcomeTitle);
+        const mission = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.4), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(1950, 210, (g, w) => {
+            g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(224,224,224,.88)'; g.font = font('400', 42);
+            MISSION.forEach((line, i) => g.fillText(line, w / 2, 40 + i * 65, w - 30));
+        }) }));
+        mission.position.set(0, 3.85, -D / 2 + 0.06); welcomeRoom.add(mission);
+
+        // the 3D logo
+        const LOGO = { x: 0, y: 1.45, z: -11 };
+        const logo = new THREE.Group(); logo.position.set(LOGO.x, LOGO.y, LOGO.z); welcomeRoom.add(logo);
+        const logoRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.04, 8, 96), new THREE.MeshBasicMaterial({ color: PURPLE }));
+        logoRing.rotation.x = Math.PI / 2; logoRing.position.set(LOGO.x, 0.04, LOGO.z); welcomeRoom.add(logoRing);
+        const logoLight = new THREE.PointLight(PURPLE, 2.0, 12, 0); logoLight.position.set(LOGO.x, 3.6, LOGO.z + 3.5); welcomeRoom.add(logoLight);
+        const logoFill = new THREE.PointLight(0xffffff, 0.8, 9, 0); logoFill.position.set(LOGO.x - 3, 1.5, LOGO.z + 4); welcomeRoom.add(logoFill);
+
+        // reads the logo file (a .glb made in Blender: plain meshes and colors, no textures)
+        function glbToGroup(buf) {
+            const dv = new DataView(buf);
+            if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a .glb file');
+            const jsonLen = dv.getUint32(12, true);
+            const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+            const bin = 20 + jsonLen + 8;
+            const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+            const TYPE = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+            const read = (i) => {
+                const a = json.accessors[i], v = json.bufferViews[a.bufferView], T = TYPE[a.componentType];
+                const start = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+                return new T(buf.slice(start, start + SIZE[a.type] * a.count * T.BYTES_PER_ELEMENT));
+            };
+            const mats = (json.materials || []).map(m => {
+                const pbr = m.pbrMetallicRoughness || {}, c = pbr.baseColorFactor || [1, 1, 1, 1];
+                const mat = new THREE.MeshStandardMaterial({ metalness: pbr.metallicFactor != null ? pbr.metallicFactor : 1, roughness: pbr.roughnessFactor != null ? pbr.roughnessFactor : 1, side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide });
+                mat.color.setRGB(c[0], c[1], c[2]);   // glTF colors are linear, like three.js
+                return mat;
+            });
+            function node(i) {
+                const n = json.nodes[i], o = new THREE.Group();
+                if (n.translation) o.position.fromArray(n.translation);
+                if (n.rotation) o.quaternion.fromArray(n.rotation);
+                if (n.scale) o.scale.fromArray(n.scale);
+                if (n.mesh != null) json.meshes[n.mesh].primitives.forEach(p => {
+                    const geo = new THREE.BufferGeometry();
+                    geo.setAttribute('position', new THREE.BufferAttribute(read(p.attributes.POSITION), 3));
+                    if (p.attributes.NORMAL != null) geo.setAttribute('normal', new THREE.BufferAttribute(read(p.attributes.NORMAL), 3));
+                    else geo.computeVertexNormals();
+                    if (p.indices != null) geo.setIndex(new THREE.BufferAttribute(read(p.indices), 1));
+                    o.add(new THREE.Mesh(geo, p.material != null ? mats[p.material] : new THREE.MeshStandardMaterial()));
+                });
+                (n.children || []).forEach(c => o.add(node(c)));
+                return o;
+            }
+            const root = new THREE.Group();
+            json.scenes[json.scene || 0].nodes.forEach(i => root.add(node(i)));
+            return root;
+        }
+        // if the file can't be loaded (for example, opening index.html straight from the computer), three simple chevrons stand in
+        function standInLogo() {
+            const sh = new THREE.Shape();
+            sh.moveTo(-0.35, 1); sh.lineTo(0.35, 0); sh.lineTo(-0.35, -1); sh.lineTo(-0.05, -1); sh.lineTo(0.65, 0); sh.lineTo(-0.05, 1); sh.closePath();
+            const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }); geo.center();
+            const g = new THREE.Group();
+            [0x5a3d70, 0x9a6fd0, 0xd4a5ff].forEach((c, i) => {
+                const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, metalness: 0.5, roughness: 0.25 }));
+                m.position.x = (i - 1) * 1.1; g.add(m);
+            });
+            return g;
+        }
+        function placeLogo(model, fromFile) {
+            const holder = new THREE.Group();
+            if (fromFile) model.rotation.y = -Math.PI / 2;   // the file's arrow points along -z: turn it to point right, faces toward the visitor
+            holder.add(model);
+            const box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+            const k = 4.2 / Math.max(size.x, 0.001);   // about 4.2 m wide
+            model.position.sub(mid);
+            holder.scale.setScalar(k);
+            logo.add(holder);
+        }
+        fetch('FlechaWebDesign_Logo.glb')
+            .then(r => { if (!r.ok) throw new Error('logo ' + r.status); return r.arrayBuffer(); })
+            .then(buf => placeLogo(glbToGroup(buf), true))
+            .catch(() => placeLogo(standInLogo(), false));
+
+        // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
         // see the Welcome section backward on the glass, and through it the real
         // world: a giant desk and keyboard, the person browsing (lit by the screen)
@@ -2100,7 +2233,7 @@ function flechaPortalRoom() {
         const OUT = D / 2;   // the screen sits in the entrance wall
         // the outside room (dark, so the edges never show)
         const outside = new THREE.Mesh(new THREE.BoxGeometry(100, 50, 40), new THREE.MeshBasicMaterial({ color: 0x0a0910, side: THREE.BackSide }));
-        outside.position.set(0, 10, OUT + 0.5 + 20); workRoom.add(outside);
+        outside.position.set(0, 10, OUT + 0.5 + 20); welcomeRoom.add(outside);
 
         // the bedroom wall far behind the person
         const bedroom = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshBasicMaterial({ fog: false, map: tex(2048, 910, (g, w, h) => {
@@ -2136,7 +2269,7 @@ function flechaPortalRoom() {
             grd = g.createRadialGradient(X(0), Y(3), 0, X(0), Y(3), 34 * S); grd.addColorStop(0, 'rgba(140,120,255,.22)'); grd.addColorStop(1, 'rgba(140,120,255,0)');
             g.fillStyle = grd; g.fillRect(0, 0, w, h);
         }) }));
-        bedroom.position.set(0, 8, OUT + 29); bedroom.rotation.y = Math.PI; workRoom.add(bedroom);
+        bedroom.position.set(0, 8, OUT + 29); bedroom.rotation.y = Math.PI; welcomeRoom.add(bedroom);
 
         // the person at the computer, facing the screen and lit by it
         const person = new THREE.Mesh(new THREE.PlaneGeometry(16, 18), new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, map: tex(1024, 1152, (g, w, h) => {
@@ -2162,24 +2295,24 @@ function flechaPortalRoom() {
             [-1, 1].forEach(sd => { g.beginPath(); if (g.roundRect) g.roundRect(cx + sd * w * 0.075 - w * 0.06, h * 0.28, w * 0.12, h * 0.055, 12); else g.rect(cx + sd * w * 0.075 - w * 0.06, h * 0.28, w * 0.12, h * 0.055); g.fill(); g.stroke(); });
             g.beginPath(); g.moveTo(cx - w * 0.015, h * 0.3); g.lineTo(cx + w * 0.015, h * 0.3); g.stroke();
         }) }));
-        person.position.set(0, 1, OUT + 17); person.rotation.y = Math.PI; workRoom.add(person);
+        person.position.set(0, 1, OUT + 17); person.rotation.y = Math.PI; welcomeRoom.add(person);
 
         // the desk, keyboard and a mug (giant, from inside the computer)
-        const outLight = new THREE.PointLight(0x8f86ff, 2.2, 22, 0); outLight.position.set(0, 4, OUT + 2); workRoom.add(outLight);
+        const outLight = new THREE.PointLight(0x8f86ff, 2.2, 22, 0); outLight.position.set(0, 4, OUT + 2); welcomeRoom.add(outLight);
         const desk = new THREE.Mesh(new THREE.PlaneGeometry(80, 12), new THREE.MeshLambertMaterial({ color: 0x1c1724 }));
-        desk.rotation.x = -Math.PI / 2; desk.position.set(0, -0.6, OUT + 6.2); workRoom.add(desk);
+        desk.rotation.x = -Math.PI / 2; desk.position.set(0, -0.6, OUT + 6.2); welcomeRoom.add(desk);
         const kbBase = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.4, 6.2), new THREE.MeshLambertMaterial({ color: 0x110e17 }));
-        kbBase.position.set(0, -0.4, OUT + 6); workRoom.add(kbBase);
+        kbBase.position.set(0, -0.4, OUT + 6); welcomeRoom.add(kbBase);
         const keyGeo = new THREE.BoxGeometry(0.95, 0.35, 0.95), keyMat = new THREE.MeshLambertMaterial({ color: 0x1b1726, emissive: 0x1e1236 });
         const keysMesh = new THREE.InstancedMesh(keyGeo, keyMat, 15 * 4 + 1), m4 = new THREE.Matrix4();
         let ki = 0;
         for (let r = 0; r < 4; r++) for (let c = 0; c < 15; c++) { m4.makeTranslation(-7.7 + c * 1.1, -0.05, OUT + 3.6 + r * 1.1); keysMesh.setMatrixAt(ki++, m4); }
         m4.compose(new THREE.Vector3(0, -0.05, OUT + 8.0), new THREE.Quaternion(), new THREE.Vector3(7, 1, 1)); keysMesh.setMatrixAt(ki++, m4);   // space bar
-        workRoom.add(keysMesh);
+        welcomeRoom.add(keysMesh);
         const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.8, 2, 24), new THREE.MeshLambertMaterial({ color: 0x2a2140, emissive: 0x0c0818 }));
-        mug.position.set(-13, 0.4, OUT + 5); workRoom.add(mug);
+        mug.position.set(-13, 0.4, OUT + 5); welcomeRoom.add(mug);
         const handle = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.15, 8, 16), mug.material);
-        handle.position.set(-13.95, 0.45, OUT + 5); handle.rotation.y = Math.PI / 2; workRoom.add(handle);
+        handle.position.set(-13.95, 0.45, OUT + 5); handle.rotation.y = Math.PI / 2; welcomeRoom.add(handle);
 
         // the glass: the Welcome section, backward, as seen from inside the screen
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, map: tex(2048, 614, (g, w, h) => {
@@ -2211,13 +2344,13 @@ function flechaPortalRoom() {
             g.fillStyle = sh; g.fillRect(0, 0, w, h);
             g.restore();
         }) }));
-        glass.position.set(0, H / 2, OUT - 0.02); glass.rotation.y = Math.PI; workRoom.add(glass);
+        glass.position.set(0, H / 2, OUT - 0.02); glass.rotation.y = Math.PI; welcomeRoom.add(glass);
         glass.userData = { kind: 'exit', label: 'Step back out to the website' };
-        roomClick.work.push(glass);
+        roomClick.welcome.push(glass);
         // the screen's dark bezel around the glass
         const bezelMat = new THREE.MeshStandardMaterial({ color: 0x050407, roughness: 0.5, metalness: 0.4 });
         [[W, 0.3, 0, H - 0.15], [W, 0.3, 0, 0.15], [0.3, H, -W / 2 + 0.15, H / 2], [0.3, H, W / 2 - 0.15, H / 2]].forEach(([bw, bh, x, y]) => {
-            const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.2), bezelMat); b.position.set(x, y, OUT - 0.1); workRoom.add(b);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.2), bezelMat); b.position.set(x, y, OUT - 0.1); welcomeRoom.add(b);
         });
 
         // floating dust
@@ -2327,7 +2460,8 @@ function flechaPortalRoom() {
             camera.updateProjectionMatrix();
         });
 
-        function blocked(x, z) {   // keep out of the pricing stage and pedestals, and the contact kiosk
+        function blocked(x, z) {   // keep out of the logo ring, the pricing stage and pedestals, and the contact kiosk
+            if (current === 'welcome') return Math.hypot(x - LOGO.x, z - LOGO.z) < 2.9;
             if (current === 'contact') return Math.hypot(x - KIOSK.x, z - KIOSK.z) < 1.5;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
@@ -2343,16 +2477,13 @@ function flechaPortalRoom() {
         let switching = false;
         function setRoom(name) {
             current = name;
-            workRoom.visible = name === 'work';
-            priceRoom.visible = name === 'pricing';
-            contactRoom.visible = name === 'contact';
-            where.textContent = { work: 'Our Work', pricing: 'Pricing', contact: 'Contact' }[name];
+            for (const k in ROOMS) ROOMS[k].visible = k === name;
+            where.textContent = ROOM_NAMES[name];
         }
         function placeIn(name, from) {
-            // going back: arrive just inside the doorway you came through, facing into the room
-            if (name === 'work' && from === 'pricing') Object.assign(me, { x: 0, z: -11.5, yaw: Math.PI, pitch: -0.05 });
-            else if (name === 'work' && from === 'contact') Object.assign(me, { x: W / 2 - 2.5, z: WORK_CONTACT_Z, yaw: Math.PI / 2, pitch: -0.05 });
-            else if (name === 'pricing' && from === 'contact') Object.assign(me, { x: DOOR_X, z: -11.5, yaw: Math.PI, pitch: -0.05 });
+            // arrive just inside the doorway that leads back where you came from, facing into the room
+            const door = exits.find(e => e.room === name && e.to === from);
+            if (door) Object.assign(me, { x: door.x + door.nx * 3, z: door.z + door.nz * 3, yaw: Math.atan2(-door.nx, -door.nz), pitch: -0.05 });
             else Object.assign(me, START);
             me.tx = null; marker.material.opacity = 0;
         }
@@ -2394,18 +2525,20 @@ function flechaPortalRoom() {
             if (!blocked(nx, nz)) { me.x = nx; me.z = nz; } else { me.tx = null; marker.material.opacity = 0; }
             // walking into a doorway changes rooms
             if (!switching) {
-                const farWall = me.z < -D / 2 + 1.0, nearWall = me.z > D / 2 - 1.0, mid = Math.abs(me.x) < 1.4;
-                if (current === 'work' && farWall && mid) goRoom('pricing');
-                else if (current === 'pricing' && nearWall && mid) goRoom('work');
-                else if (current === 'pricing' && farWall && Math.abs(me.x - DOOR_X) < 1.4) goRoom('contact');
-                else if (current === 'work' && me.x > W / 2 - 1.0 && Math.abs(me.z - WORK_CONTACT_Z) < 1.4) goRoom('contact');
-                else if (current === 'contact' && nearWall && mid) goRoom('work');
+                const door = exits.find(e => {
+                    if (e.room !== current) return false;
+                    const across = (me.x - e.x) * e.nx + (me.z - e.z) * e.nz;      // distance from the wall
+                    const along = (me.x - e.x) * e.nz - (me.z - e.z) * e.nx;       // sideways from the doorway's middle
+                    return across < 1.0 && Math.abs(along) < 1.4;
+                });
+                if (door) goRoom(door.to);
             }
 
             intro = Math.min(1, intro + dt / 1.6);   // glide in through the doorway
             const k = reduceMotion.matches ? 1 : 1 - Math.pow(1 - intro, 3);
             const bob = (f || s || me.tx !== null) && !reduceMotion.matches ? Math.sin(now / 140) * 0.03 : 0;
-            camera.position.set(me.x, 1.7 + bob, me.z + (1 - k) * 2.5);
+            const back = (1 - k) * 2.5;   // glide in from just behind, whichever way you're facing
+            camera.position.set(me.x + Math.sin(me.yaw) * back, 1.7 + bob, me.z + Math.cos(me.yaw) * back);
             camera.rotation.order = 'YXZ';
             camera.rotation.y = me.yaw;
             camera.rotation.x = me.pitch;
@@ -2414,6 +2547,7 @@ function flechaPortalRoom() {
             if (!reduceMotion.matches) {
                 gems.forEach((g, i) => { g.rotation.y = t * 0.6 + i; g.rotation.x = Math.sin(t * 0.5 + i) * 0.2; g.position.y = g.userData.baseY + Math.sin(t * 1.4 + i) * 0.12; });
                 dust.rotation.y = t * 0.01;
+                if (current === 'welcome') { logo.rotation.y = Math.sin(t * 0.45) * 0.35; logo.position.y = LOGO.y + Math.sin(t * 1.1) * 0.12; }
                 if (current === 'contact' && now - lastDots > 33) { lastDots = now; paintDots(backDots, t, 0); paintDots(sideDots, t, 2); }
             }
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
@@ -2422,7 +2556,7 @@ function flechaPortalRoom() {
 
         return {
             start() {
-                setRoom('work');
+                setRoom('welcome');
                 fade.style.opacity = '0'; switching = false;
                 Object.assign(me, START, { tx: null, tz: null });
                 marker.material.opacity = 0;
