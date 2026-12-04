@@ -1554,7 +1554,13 @@ function flechaRel(r, s) {
 //     questions from the client questionnaire on panels along the walls (one per
 //     section), and a consultation table with a laptop (opens the online
 //     questionnaire) and a printed copy (downloads the PDF), the same links as the
-//     website's buttons. Doorways to Our Work and back to Welcome.
+//     website's buttons. Doorways on to How It Works and back to Welcome.
+//   How It Works: a narrow hallway with the four steps in order (Free
+//     Consultation, Custom Proposal, Design & Build, Launch & Support). Each step
+//     has its card on the left wall and its purple drawing on the right wall,
+//     which draws itself in as you walk up, a glowing number on the floor, and a
+//     progress line down the middle of the floor that fills as you walk. The far
+//     end opens into Our Work.
 //   Our Work: the portfolio sites hang on the side walls (click one to open the
 //     live site), doorways to Pricing and Contact Us on the far wall, and a
 //     "Welcome" doorway back.
@@ -1826,11 +1832,11 @@ function flechaPortalRoom() {
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
         // the rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group();
-        scene.add(welcomeRoom, consultRoom, workRoom, priceRoom, contactRoom);
-        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, work: workRoom, pricing: priceRoom, contact: contactRoom };
-        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', work: 'Our Work', pricing: 'Pricing', contact: 'Contact' };
-        const roomClick = { welcome: [], consult: [], work: [], pricing: [], contact: [] };   // what can be clicked in each room
+        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group();
+        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom);
+        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom };
+        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact' };
+        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [] };   // what can be clicked in each room
         const exits = [];   // every doorway: which room it's in, where it is, and where it leads
         let current = 'welcome';
         const disposables = [];
@@ -1995,9 +2001,13 @@ function flechaPortalRoom() {
         doorway(welcomeRoom, W / 2, -7, -Math.PI / 2, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
         doorway(welcomeRoom, W / 2, -1, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
 
-        // Before Your Consultation: on to Our Work (right wall, far end) and back to Welcome
-        doorway(consultRoom, W / 2, -6.5, -Math.PI / 2, 'OUR WORK  ›', false, { kind: 'room', to: 'work', label: 'Go to Our Work' });
+        // Before Your Consultation: on to How It Works (right wall, far end) and back to Welcome
+        doorway(consultRoom, W / 2, -6.5, -Math.PI / 2, 'HOW IT WORKS  ›', false, { kind: 'room', to: 'process', label: 'Go to How It Works' });
         doorway(consultRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
+
+        // How It Works (a hallway): on to Our Work at the far end, back to Before Your Consultation behind
+        doorway(processRoom, 0, -D / 2, 0, 'OUR WORK  ›', false, { kind: 'room', to: 'work', label: 'Go to Our Work' });
+        doorway(processRoom, 0, D / 2, Math.PI, '‹  BEFORE YOUR CONSULTATION', true, { kind: 'room', to: 'consult', label: 'Back to Before Your Consultation' });
 
         // Our Work: Pricing and Contact Us doorways on the far wall...
         doorway(workRoom, -4.5, -D / 2, 0, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
@@ -2012,7 +2022,7 @@ function flechaPortalRoom() {
         doorway(priceRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
 
         // plain entrance walls (Welcome has the screen there instead)
-        [consultRoom, workRoom, priceRoom].forEach(grp => {
+        [consultRoom, processRoom, workRoom, priceRoom].forEach(grp => {
             const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
             wall.position.set(0, H / 2 - 0.1, D / 2); grp.add(wall);
         });
@@ -2390,6 +2400,195 @@ function flechaPortalRoom() {
         [lapScreen, onlineLabel].forEach(o => { o.userData = onlineData; roomClick.consult.push(o); });
         [paperHit, pdfLabel].forEach(o => { o.userData = pdfData; roomClick.consult.push(o); });
 
+        // ---- How It Works: a hallway with the four steps ----
+        // Like the website's How It Works section: each step's card on the left wall
+        // and its purple drawing on the right wall. A drawing draws itself in (like
+        // on the website) the first time you walk up to it, and the progress line
+        // down the middle of the floor fills as you walk. Text matches index.html.
+        const HALL = 4;   // the hallway's half-width (m): walls at x = -4 and +4
+        const STEPS = [
+            { n: 1, title: 'Free Consultation', time: '30 minutes', remind: true,
+              desc: 'We start with a friendly conversation about your vision, goals, and what success looks like for you. No pressure, no jargon—just getting to know your organization.' },
+            { n: 2, title: 'Custom Proposal', time: '2-3 business days',
+              desc: "You'll receive a clear proposal with timeline, deliverables, and pricing. No surprises, no hidden fees. You approve before we begin any work." },
+            { n: 3, title: 'Design & Build', time: '2-4 weeks',
+              desc: "We handle all the technical stuff while keeping you in the loop. You'll see progress updates and give feedback in plain language—we translate it into code." },
+            { n: 4, title: 'Launch & Support', time: 'Ongoing',
+              desc: "We'll guide you through launch day and show you how to make simple updates. Plus, we're here if you need help down the road." }
+        ];
+        const STEP_Z = [3, -0.8, -4.6, -8.3];   // where each step is along the hallway
+
+        // the hallway walls (inside the room's shell), with purple lines along the floor and ceiling
+        const hallWallMat = new THREE.MeshStandardMaterial({ color: 0x0c0a10, roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide });
+        [-1, 1].forEach(sd => {
+            const wall = new THREE.Mesh(new THREE.PlaneGeometry(D, H + 0.2), hallWallMat);
+            wall.position.set(sd * HALL, H / 2 - 0.1, 0); wall.rotation.y = Math.PI / 2; processRoom.add(wall);
+            const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(sd * (HALL - 0.02), 0.02, -D / 2), new THREE.Vector3(sd * (HALL - 0.02), 0.02, D / 2),
+                new THREE.Vector3(sd * (HALL - 0.02), H - 0.02, -D / 2), new THREE.Vector3(sd * (HALL - 0.02), H - 0.02, D / 2)
+            ]), new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.75 }));
+            processRoom.add(lines);
+        });
+        [3, -4.5].forEach(z => { const l = new THREE.PointLight(PURPLE, 1.3, 11, 0); l.position.set(0, 4.8, z); processRoom.add(l); });
+
+        // title banner hanging from the ceiling
+        const hiwBanner = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.15), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(1320, 230, (g, w, h) => {
+            g.fillStyle = 'rgba(8,7,12,.9)'; g.fillRect(0, 0, w, h);
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            if ('letterSpacing' in g) g.letterSpacing = '10px';
+            g.fillStyle = '#fff'; g.font = font('900', 92); g.fillText('HOW IT WORKS', w / 2, 92, w - 40);
+            const lg = g.createLinearGradient(w / 2 - 110, 0, w / 2 + 110, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, '#d4a5ff'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 110, 150, 220, 5);
+            if ('letterSpacing' in g) g.letterSpacing = '5px';
+            g.fillStyle = '#a0a0a0'; g.font = font('400', 30); g.fillText('SIMPLE STEPS, NO TECH KNOWLEDGE REQUIRED', w / 2, 195, w - 40);
+        }) }));
+        hiwBanner.position.set(0, 4.85, -0.5); processRoom.add(hiwBanner);
+
+        // the step cards (left wall), like the website's cards
+        STEPS.forEach((S, k) => {
+            const card = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6), new THREE.MeshBasicMaterial({ fog: false, map: tex(680, 520, (g, w, h) => {
+                g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, w, h);
+                g.strokeStyle = '#3a3a3a'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
+                g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+                if ('letterSpacing' in g) g.letterSpacing = '5px';
+                g.fillStyle = '#d4a5ff'; g.font = font('700', 20); g.fillText('STEP ' + S.n + ' OF 4', 40, 52);
+                if ('letterSpacing' in g) g.letterSpacing = '0px';
+                g.beginPath(); g.arc(78, 112, 38, 0, Math.PI * 2); g.fill();
+                g.fillStyle = '#000'; g.font = font('900', 40); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(S.n), 78, 114);
+                g.textAlign = 'left'; g.textBaseline = 'middle';
+                if ('letterSpacing' in g) g.letterSpacing = '3px';
+                g.fillStyle = '#fff'; g.font = font('900', 38);
+                const tl = wrap(g, S.title.toUpperCase(), w - 180);
+                tl.forEach((l, i) => g.fillText(l, 136, 112 + (i - (tl.length - 1) / 2) * 42));
+                if ('letterSpacing' in g) g.letterSpacing = '0px';
+                g.textBaseline = 'alphabetic'; g.fillStyle = '#e0e0e0'; g.font = font('400', 25);
+                const dl = wrap(g, S.desc, w - 80);
+                dl.forEach((l, i) => g.fillText(l, 40, 196 + i * 37));
+                let y = 196 + dl.length * 37 + 12;
+                if (S.remind) {
+                    g.fillStyle = '#fff'; g.font = font('400', 23); g.fillText("Haven't filled out the questionnaire yet?", 40, y);
+                    const rw = g.measureText("Haven't filled out the questionnaire yet? ").width;
+                    g.fillStyle = '#d4a5ff'; g.fillText('Do it here →', 40 + rw, y);
+                    g.fillRect(40 + rw, y + 4, g.measureText('Do it here →').width, 2);
+                }
+                // the time pill
+                g.font = font('700', 20); if ('letterSpacing' in g) g.letterSpacing = '2px';
+                const pt = S.time.toUpperCase(), pw = g.measureText(pt).width + 44, py = h - 74;
+                g.fillStyle = 'rgba(139,122,184,.2)'; g.strokeStyle = '#d4a5ff'; g.lineWidth = 2;
+                g.beginPath(); if (g.roundRect) g.roundRect(40, py, pw, 44, 22); else g.rect(40, py, pw, 44); g.fill(); g.stroke();
+                g.fillStyle = '#e8ccff'; g.textBaseline = 'middle'; g.fillText(pt, 62, py + 23);
+            }) }));
+            card.position.set(-HALL + 0.03, 2.6, STEP_Z[k]); card.rotation.y = Math.PI / 2; processRoom.add(card);
+            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.02, 2.7, 3.5)), new THREE.LineBasicMaterial({ color: PURPLE }));
+            edge.position.set(-HALL + 0.04, 2.6, STEP_Z[k]); processRoom.add(edge);
+            card.userData = { kind: 'step', data: S, glow: edge, label: 'Step ' + S.n + ': ' + S.title };
+            roomClick.process.push(card);
+
+            // the big glowing number on the floor
+            const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: tex(256, 256, (g, w, h) => {
+                const grd = g.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w / 2); grd.addColorStop(0, 'rgba(212,165,255,.35)'); grd.addColorStop(1, 'rgba(212,165,255,0)');
+                g.fillStyle = grd; g.fillRect(0, 0, w, h);
+                g.strokeStyle = '#d4a5ff'; g.lineWidth = 8; g.beginPath(); g.arc(w / 2, h / 2, 82, 0, Math.PI * 2); g.stroke();
+                g.fillStyle = '#e8ccff'; g.font = font('900', 110); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(S.n), w / 2, h / 2 + 6);
+            }) }));
+            plate.rotation.x = -Math.PI / 2; plate.position.set(0, 0.05, STEP_Z[k]); plate.renderOrder = 2; processRoom.add(plate);
+        });
+
+        // the drawings (right wall): the website's four icons, drawn line by line onto a canvas
+        const rrect = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'H' + (x + w - r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'V' + (y + h - r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + r + 'H' + (x + r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + (-r) + 'V' + (y + r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) + 'Z';
+        const circ = (cx, cy, r) => 'M' + (cx - r) + ' ' + cy + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0';
+        const ICONS = [
+            { vb: [160, 120], sw: 3.2, stagger: 0.13, lines: [circ(36, 70, 11), 'M14 116 C14 98 24 88 36 88 C48 88 58 98 58 116', circ(124, 70, 11), 'M102 116 C102 98 112 88 124 88 C136 88 146 98 146 116',
+                'M18 10 H58 a8 8 0 0 1 8 8 V34 a8 8 0 0 1 -8 8 H34 L26 50 V42 H18 a8 8 0 0 1 -8 -8 V18 a8 8 0 0 1 8 -8 Z', 'M20 22 H54', 'M20 31 H42',
+                'M102 10 H142 a8 8 0 0 1 8 8 V34 a8 8 0 0 1 -8 8 H134 V50 L126 42 H102 a8 8 0 0 1 -8 -8 V18 a8 8 0 0 1 8 -8 Z', 'M104 22 H140', 'M104 31 H124'] },
+            { vb: [120, 120], sw: 3.6, stagger: 0.2, lines: ['M30 12 H72 L92 32 V92 a6 6 0 0 1 -6 6 H30 a6 6 0 0 1 -6 -6 V18 a6 6 0 0 1 6 -6 Z', 'M72 12 V32 H92', 'M36 46 H80', 'M36 58 H80', 'M36 70 H62', null,
+                'M34 88 C37 78 41 78 41 86 C41 92 45 80 49 84 C53 88 54 80 60 82 S68 86 72 80'],
+              pops: [{ at: 1.5, c: [90, 92, 15], d: 'M83 92 L88 97 L97 86' }] },
+            { vb: [120, 100], sw: 3, stagger: 0.22, lines: [rrect(14, 12, 92, 62, 6), 'M60 74V88M44 88H76', 'M26 26H60', rrect(26, 38, 68, 10, 5)],
+              bars: [{ at: 0.9, x: 29, y: 41, w: 62, h: 4 }], pops: [{ at: 1.6, c: [98, 20, 14], d: 'M92 20L96.5 24.5L104 15' }] },
+            { vb: [24, 30], sw: 1.1, stagger: 0.12, rot: 35, lines: ['M12 15a4 4 0 0 0 4-4c0-3-2-6-4-9-2 3-4 6-4 9a4 4 0 0 0 4 4z', null, null, 'M9.5 14l-2 4', 'M14.5 14l2 4', null,
+                'M10.5 19c-.5 1.8.2 3 1.5 3s2-1.2 1.5-3', null, 'M9 24.5V27', 'M12 25.5V29', 'M15 24.5V27'] }
+        ];
+        // each line's length, measured once with a hidden SVG (needed to draw it in bit by bit)
+        (function measure() {
+            const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+            document.body.appendChild(svg);
+            ICONS.forEach(ic => { ic.parts = ic.lines.map((d, i) => {
+                if (!d) return null;
+                const pe = document.createElementNS(ns, 'path'); pe.setAttribute('d', d); svg.appendChild(pe);
+                let len = 0; try { len = pe.getTotalLength(); } catch (e) { len = 0; }
+                return { path: new Path2D(d), len: len || 1000, i: i };
+            }).filter(Boolean); });
+            svg.remove();
+        })();
+        const DRAW_TIME = 2.1;   // seconds for a drawing to finish (same as the website)
+        function paintIcon(lt, ic, t) {   // t = seconds since the drawing started
+            lt.paint((g, w, h) => {
+                const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.47); grd.addColorStop(0, 'rgba(212,165,255,.12)'); grd.addColorStop(1, 'rgba(212,165,255,0)');
+                g.fillStyle = grd; g.fillRect(0, 0, w, h);
+                const k = Math.min(w * 0.7 / ic.vb[0], h * 0.66 / ic.vb[1]);
+                g.save(); g.translate(w / 2, h / 2);
+                if (ic.rot) g.rotate(ic.rot * Math.PI / 180);
+                g.scale(k, k); g.translate(-ic.vb[0] / 2, -ic.vb[1] / 2);
+                g.strokeStyle = '#d4a5ff'; g.lineWidth = ic.sw; g.lineCap = 'round'; g.lineJoin = 'round';
+                // a faint outline of the whole drawing first, so the panel never looks empty
+                g.globalAlpha = 0.13; ic.parts.forEach(p => g.stroke(p.path)); g.globalAlpha = 1;
+                ic.parts.forEach(p => {
+                    const x = Math.max(0, Math.min(1, (t - p.i * ic.stagger) / 0.75)), e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+                    if (e <= 0) return;
+                    if (e < 1) g.setLineDash([p.len * e, p.len * 2]); else g.setLineDash([]);
+                    g.stroke(p.path);
+                });
+                g.setLineDash([]);
+                (ic.bars || []).forEach(b => {
+                    const x = Math.max(0, Math.min(1, (t - b.at) / 0.8)), e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+                    if (e > 0) { g.fillStyle = '#d4a5ff'; g.beginPath(); if (g.roundRect) g.roundRect(b.x, b.y, b.w * e, b.h, 2); else g.rect(b.x, b.y, b.w * e, b.h); g.fill(); }
+                });
+                (ic.pops || []).forEach(pp => {
+                    const x = Math.max(0, Math.min(1, (t - pp.at) / 0.45));
+                    if (x <= 0) return;
+                    const sc = 0.3 + 0.7 * (1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2));   // a little overshoot, like the website's pop
+                    g.save(); g.translate(pp.c[0], pp.c[1]); g.scale(sc, sc); g.translate(-pp.c[0], -pp.c[1]);
+                    g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(pp.c[0], pp.c[1], pp.c[2], 0, Math.PI * 2); g.fill(); g.stroke();
+                    g.stroke(new Path2D(pp.d)); g.restore();
+                });
+                g.restore();
+            });
+        }
+        const drawings = STEPS.map((S, k) => {
+            const lt = liveTex(600, 600);
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, map: lt.tex }));
+            m.position.set(HALL - 0.03, 2.6, STEP_Z[k]); m.rotation.y = -Math.PI / 2; processRoom.add(m);
+            m.userData = { kind: 'step', data: S, label: 'Step ' + S.n + ': ' + S.title };
+            roomClick.process.push(m);
+            const d = { lt: lt, ic: ICONS[k], start: -1, done: false };
+            paintIcon(lt, d.ic, 0);   // just the faint outline until you walk up to it
+            return d;
+        });
+        function resetDrawings() { drawings.forEach(d => { d.start = -1; d.done = false; paintIcon(d.lt, d.ic, reduceMotion.matches ? 99 : 0); if (reduceMotion.matches) d.done = true; }); }
+
+        // the progress line down the middle of the floor: one segment per step, filling as you walk past it
+        const segs = STEP_Z.map(z => {
+            const base = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 3.6), new THREE.MeshBasicMaterial({ color: 0x3a3a3a, transparent: true, opacity: 0.9, depthWrite: false }));
+            base.rotation.x = -Math.PI / 2; base.position.set(0, 0.04, z); base.renderOrder = 1; processRoom.add(base);
+            const geo = new THREE.PlaneGeometry(0.1, 3.6); geo.translate(0, -1.8, 0);   // grows from the near end
+            const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: PURPLE, depthWrite: false }));
+            fill.rotation.x = -Math.PI / 2; fill.position.set(0, 0.045, z + 1.8); fill.renderOrder = 1; fill.scale.y = 0.0001; processRoom.add(fill);
+            return { z: z, fill: fill };
+        });
+        function updateHall(now) {
+            const t = now / 1000;
+            segs.forEach(sg => { sg.fill.scale.y = Math.max(0.0001, Math.min(1, (sg.z + 1.8 - me.z) / 3.6)); });
+            drawings.forEach((d, k) => {
+                if (d.done) return;
+                if (d.start < 0) { if (me.z < STEP_Z[k] + 8) d.start = t; else return; }   // walked up to it: start drawing
+                const el = t - d.start;
+                paintIcon(d.lt, d.ic, el);
+                if (el > DRAW_TIME + 0.3) d.done = true;
+            });
+        }
+
         // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
         // see the Welcome section backward on the glass, and through it the real
@@ -2598,6 +2797,11 @@ function flechaPortalRoom() {
                 // the questionnaire: open it in a new tab, or download the PDF
                 if (u.download) { const a = document.createElement('a'); a.href = u.href; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
                 else window.open(u.href, '_blank', 'noopener');
+            } else if (u.kind === 'step') {
+                const S = u.data;
+                showPanel('<div class="prp-kicker">How It Works · Step ' + S.n + ' of 4</div><h4>' + esc(S.title) + '</h4><p>' + esc(S.desc) + '</p>' +
+                    '<p class="prp-sub" style="margin-top:0.6rem;">' + esc(S.time) + '</p>' +
+                    (S.remind ? '<div class="prp-actions"><a class="prp-btn" href="' + esc(Q_ONLINE) + '" target="_blank" rel="noopener">Fill out the questionnaire ↗</a></div>' : ''));
             } else if (u.kind === 'question') {
                 const Q = u.data;
                 showPanel('<div class="prp-kicker">Questionnaire · Section ' + Q.n + ' of 9</div><h4>' + esc(Q.sec) + '</h4><p>' + esc(Q.q) + '</p>' +
@@ -2641,6 +2845,7 @@ function flechaPortalRoom() {
         function blocked(x, z) {   // keep out of the logo ring, the pricing stage and pedestals, and the contact kiosk
             if (current === 'welcome') return Math.hypot(x - LOGO.x, z - LOGO.z) < 2.9;
             if (current === 'contact') return Math.hypot(x - KIOSK.x, z - KIOSK.z) < 1.5;
+            if (current === 'process') return Math.abs(x) > HALL - 0.6;
             if (current === 'consult') return Math.abs(x) < TABLE.w / 2 + 1.4 && Math.abs(z - TABLE.z) < TABLE.d / 2 + 0.6;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
@@ -2657,6 +2862,7 @@ function flechaPortalRoom() {
         function setRoom(name) {
             current = name;
             for (const k in ROOMS) ROOMS[k].visible = k === name;
+            if (name === 'process') resetDrawings();   // the drawings play again on each visit
             where.textContent = ROOM_NAMES[name];
         }
         function placeIn(name, from) {
@@ -2732,6 +2938,7 @@ function flechaPortalRoom() {
                 if (current === 'welcome') { logo.rotation.y = Math.sin(t * 0.45) * 0.35; logo.position.y = LOGO.y + Math.sin(t * 1.1) * 0.12; }
                 if (current === 'contact' && now - lastDots > 33) { lastDots = now; paintDots(backDots, t, 0); paintDots(sideDots, t, 2); }
             }
+            if (current === 'process') updateHall(now);   // progress line + drawings (drawings are already finished for less motion)
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
             renderer.render(scene, camera);
         }
