@@ -1546,6 +1546,7 @@ function flechaRel(r, s) {
 //     to index.html) floating in front of it, the plus grid on the walls, and a
 //     doorway to each room in website order: "Before Your Consultation" and
 //     "Our Work" on the left wall, then "Pricing" and "Contact Us" on the right.
+//     A "Portfolio" doorway sits in the far-left corner, next to Our Work.
 //     The wall behind the visitor is the computer screen they stepped through:
 //     the Welcome section shows on it backward (seen from inside the glass), and
 //     through it is the real world: a dim bedroom and the person at their desk,
@@ -1567,6 +1568,10 @@ function flechaRel(r, s) {
 //   Pricing: the pricing stage (Pay Once on the raised top row, Monthly
 //     in front, and a sign that switches Non-E-Commerce / E-Commerce), the
 //     Contact Us and Our Work doorways, and a "Welcome" doorway back.
+//   Portfolio: under construction for now. A big "Under Construction" sign on
+//     the far wall, caution tape across the room, traffic cones, barricades with
+//     blinking lights, stacked crates and empty "Coming Soon" frames. The sign
+//     offers a shortcut to Our Work. A "Welcome" doorway leads back.
 //   Contact: the Contact Us section in 3D. Email and phone cards (click
 //     to email or call), a kiosk that opens the consultation form right in the
 //     room (it sends through the website's own form, so requests arrive the
@@ -1832,11 +1837,11 @@ function flechaPortalRoom() {
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
         // the rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group();
-        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom);
-        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom };
-        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact' };
-        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [] };   // what can be clicked in each room
+        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group();
+        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom);
+        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom };
+        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio' };
+        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [] };   // what can be clicked in each room
         const exits = [];   // every doorway: which room it's in, where it is, and where it leads
         let current = 'welcome';
         const disposables = [];
@@ -1999,6 +2004,8 @@ function flechaPortalRoom() {
         doorway(welcomeRoom, -W / 2, -1, Math.PI / 2, 'BEFORE YOUR CONSULTATION  ›', false, { kind: 'room', to: 'consult', label: 'Go to Before Your Consultation' });
         doorway(welcomeRoom, -W / 2, -7, Math.PI / 2, 'OUR WORK  ›', false, { kind: 'room', to: 'work', label: 'Go to Our Work' });
         doorway(welcomeRoom, W / 2, -7, -Math.PI / 2, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
+        // ...and Portfolio (under construction) in the far-left corner, next to Our Work
+        doorway(welcomeRoom, -8.3, -D / 2, 0, 'PORTFOLIO  ›', false, { kind: 'room', to: 'portfolio', label: 'Go to Portfolio (under construction)' });
         doorway(welcomeRoom, W / 2, -1, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
 
         // Before Your Consultation: on to How It Works (right wall, far end) and back to Welcome
@@ -2021,8 +2028,11 @@ function flechaPortalRoom() {
         // ...and one back to Welcome in the entrance wall
         doorway(priceRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
 
+        // Portfolio: back to Welcome in the entrance wall
+        doorway(folioRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
+
         // plain entrance walls (Welcome has the screen there instead)
-        [consultRoom, processRoom, workRoom, priceRoom].forEach(grp => {
+        [consultRoom, processRoom, workRoom, priceRoom, folioRoom].forEach(grp => {
             const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
             wall.position.set(0, H / 2 - 0.1, D / 2); grp.add(wall);
         });
@@ -2147,7 +2157,7 @@ function flechaPortalRoom() {
                 }
             }) });
         }
-        const welcomeBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.13, 0.03, 0.87, 0.5]));
+        const welcomeBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.18, 0.03, 0.82, 0.5]));
         welcomeBack.position.set(0, H / 2, -D / 2 + 0.03); welcomeRoom.add(welcomeBack);
         const welcomeSide = plusWall(1600, 480);
         [-1, 1].forEach(sd => {
@@ -2155,7 +2165,7 @@ function flechaPortalRoom() {
             m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; welcomeRoom.add(m);
         });
 
-        const welcomeTitle = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.3), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2100, 195, (g, w, h) => {
+        const welcomeTitle = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 1.15), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2100, 195, (g, w, h) => {
             g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = font('900', 100);
             if ('letterSpacing' in g) g.letterSpacing = '10px';
             g.fillText('WELCOME TO FLECHA WEB DESIGN', w / 2, h * 0.42, w - 40);
@@ -2163,7 +2173,7 @@ function flechaPortalRoom() {
             g.fillStyle = lg; g.fillRect(w / 2 - 140, h * 0.86, 280, 6);
         }) }));
         welcomeTitle.position.set(0, 5.1, -D / 2 + 0.06); welcomeRoom.add(welcomeTitle);
-        const mission = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.4), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(1950, 210, (g, w) => {
+        const mission = new THREE.Mesh(new THREE.PlaneGeometry(11.8, 1.27), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(1950, 210, (g, w) => {
             g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(224,224,224,.88)'; g.font = font('400', 42);
             MISSION.forEach((line, i) => g.fillText(line, w / 2, 40 + i * 65, w - 30));
         }) }));
@@ -2589,6 +2599,128 @@ function flechaPortalRoom() {
             });
         }
 
+        // ---- Portfolio: under construction ----
+        // Nothing to show yet, so the room is a friendly construction site: a big
+        // sign, caution tape across the room (you can't walk past it), traffic
+        // cones, barricades with blinking amber lights, crates and empty frames.
+        const AMBER = 0xffb020;
+        const folioBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.12, 0.05, 0.88, 0.72]));
+        folioBack.position.set(0, H / 2, -D / 2 + 0.03); folioRoom.add(folioBack);
+        [-1, 1].forEach(sd => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(D, H), welcomeSide);
+            m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; folioRoom.add(m);
+        });
+        const hazard = (g, x, y, w, h, s) => {   // yellow and black diagonal stripes
+            g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+            g.fillStyle = '#ffc21a'; g.fillRect(x, y, w, h); g.fillStyle = '#111';
+            for (let i = -h; i < w + h; i += s * 2) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + s, y + h); g.lineTo(x + i + s + h, y); g.lineTo(x + i + h, y); g.closePath(); g.fill(); }
+            g.restore();
+        };
+        // the big sign on the far wall
+        const folioSign = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.2), new THREE.MeshBasicMaterial({ fog: false, map: tex(1800, 630, (g, w, h) => {
+            hazard(g, 0, 0, w, h, 34);
+            g.fillStyle = '#0d0b11'; g.fillRect(30, 30, w - 60, h - 60);
+            g.strokeStyle = '#d4a5ff'; g.lineWidth = 3; g.strokeRect(46, 46, w - 92, h - 92);
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            if ('letterSpacing' in g) g.letterSpacing = '14px';
+            g.fillStyle = '#fff'; g.font = font('900', 140); g.fillText('PORTFOLIO', w / 2, 175, w - 140);
+            if ('letterSpacing' in g) g.letterSpacing = '8px';
+            g.fillStyle = '#ffc21a'; g.font = font('900', 74); g.fillText('⚠  UNDER CONSTRUCTION  ⚠', w / 2, 315, w - 140);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            g.fillStyle = 'rgba(224,224,224,.9)'; g.font = font('400', 46);
+            g.fillText("We're building something great. Our client projects are coming soon.", w / 2, 440, w - 160);
+            g.fillStyle = '#d4a5ff'; g.font = font('700', 40); g.fillText('Click here to see our work in the meantime  ›', w / 2, 525, w - 160);
+        }) }));
+        folioSign.position.set(0, 3.3, -D / 2 + 0.06); folioRoom.add(folioSign);
+        const folioSignEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(12.1, 4.3, 0.02)), new THREE.LineBasicMaterial({ color: PURPLE }));
+        folioSignEdge.position.set(0, 3.3, -D / 2 + 0.07); folioRoom.add(folioSignEdge);
+        folioSign.userData = { kind: 'folio', glow: folioSignEdge, label: 'Portfolio: coming soon' };
+        roomClick.portfolio.push(folioSign);
+
+        // caution tape across the room (two strips, slightly sagging), and you can't walk past it
+        const TAPE_Z = -3.2;
+        const tapeTex = tex(1024, 64, (g, w, h) => {
+            g.fillStyle = '#ffc21a'; g.fillRect(0, 0, w, h);
+            g.fillStyle = '#111'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
+            g.font = font('900', 34); g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = '4px';
+            g.fillText('CAUTION  ✦  UNDER CONSTRUCTION  ✦  ', 12, h / 2 + 2);
+        });
+        tapeTex.wrapS = THREE.RepeatWrapping; tapeTex.repeat.set(2.5, 1);
+        [[1.15, 0.05], [0.7, -0.04]].forEach(([y, tilt]) => {
+            const tape = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.22, 24, 1), new THREE.MeshBasicMaterial({ map: tapeTex, side: THREE.DoubleSide }));
+            const pos = tape.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setY(i, pos.getY(i) - 0.12 * (1 - Math.pow(x / (W / 2), 2))); }   // a little sag in the middle
+            tape.position.set(0, y, TAPE_Z); tape.rotation.z = tilt * 0.1; tape.rotation.y = tilt; folioRoom.add(tape);
+        });
+
+        // traffic cones along the tape
+        const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.5, emissive: 0x401000 });
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4, emissive: 0x303030 });
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+        [-8, -5.2, 5.2, 8].forEach((x, i) => {
+            const c = new THREE.Group(); c.position.set(x, 0, TAPE_Z + 0.5 + (i % 2) * 0.3); folioRoom.add(c);
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.62), baseMat); base.position.y = 0.03; c.add(base);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.9, 24, 1, true), coneMat); cone.position.y = 0.51; c.add(cone);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.17, 0.12, 24, 1, true), stripeMat); band.position.y = 0.62; c.add(band);
+        });
+
+        // two sawhorse barricades with hazard boards and blinking amber lights
+        const boardTex = tex(512, 96, (g, w, h) => hazard(g, 0, 0, w, h, 26));
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x2a2236, roughness: 0.7 });
+        const blinkers = [];
+        [-2.4, 2.4].forEach((x, i) => {
+            const b = new THREE.Group(); b.position.set(x, 0, TAPE_Z + 0.9); b.rotation.y = i ? -0.12 : 0.12; folioRoom.add(b);
+            const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 0.06), [legMat, legMat, legMat, legMat, new THREE.MeshStandardMaterial({ map: boardTex, emissive: 0x332200 }), new THREE.MeshStandardMaterial({ map: boardTex, emissive: 0x332200 })]);
+            board.position.y = 0.95; b.add(board);
+            [-0.85, 0.85].forEach(lx => [-1, 1].forEach(sz => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.05, 0.07), legMat);
+                leg.position.set(lx, 0.5, sz * 0.18); leg.rotation.x = sz * 0.3; b.add(leg);
+            }));
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshBasicMaterial({ color: AMBER }));
+            lamp.position.set(0.85, 1.2, 0); b.add(lamp);
+            const lampLight = new THREE.PointLight(AMBER, 1.0, 5, 0); lampLight.position.set(0.85, 1.35, 0.3); b.add(lampLight);
+            blinkers.push({ lamp: lamp, light: lampLight, phase: i * 0.5 });
+        });
+
+        // stacked crates behind the tape
+        const crateTex = tex(256, 256, (g, w, h) => {
+            g.fillStyle = '#3a2a1c'; g.fillRect(0, 0, w, h);
+            g.strokeStyle = '#5a422c'; g.lineWidth = 18; g.strokeRect(9, 9, w - 18, h - 18);
+            g.beginPath(); g.moveTo(18, 18); g.lineTo(w - 18, h - 18); g.stroke();
+            g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 50; y < h; y += 50) g.fillRect(18, y, w - 36, 3);
+        });
+        const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.9 });
+        [[6.6, 0.5, -7.6, 1, 0.1], [7.8, 0.5, -7.2, 1, -0.2], [7.1, 1.5, -7.4, 1, 0.3], [-7.2, 0.45, -8.3, 0.9, 0.4]].forEach(([x, y, z, sz, r]) => {
+            const c = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), crateMat); c.position.set(x, y, z); c.rotation.y = r; folioRoom.add(c);
+        });
+
+        // empty "Coming Soon" frames waiting for projects on the side walls
+        const soonTex = tex(640, 400, (g, w, h) => {
+            g.fillStyle = '#100e14'; g.fillRect(0, 0, w, h);
+            g.setLineDash([18, 14]); g.strokeStyle = 'rgba(212,165,255,.55)'; g.lineWidth = 4; g.strokeRect(24, 24, w - 48, h - 48); g.setLineDash([]);
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillStyle = '#d4a5ff'; g.font = font('900', 40); if ('letterSpacing' in g) g.letterSpacing = '6px';
+            g.fillText('PROJECT', w / 2, h / 2 - 28); g.fillText('COMING SOON', w / 2, h / 2 + 28);
+        });
+        [-1, 1].forEach(side => [4.5, 0].forEach(z => {
+            const pic = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25), new THREE.MeshBasicMaterial({ map: soonTex }));
+            pic.position.set(side * (W / 2 - 0.06), 2.6, z); pic.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; folioRoom.add(pic);
+            const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.08, 2.45, 3.8)), new THREE.LineBasicMaterial({ color: PURPLE }));
+            frame.position.set(side * (W / 2 - 0.08), 2.6, z); folioRoom.add(frame);
+            pic.userData = { kind: 'folio', glow: frame, label: 'Coming soon' };
+            roomClick.portfolio.push(pic);
+        }));
+        const workLight = new THREE.PointLight(0xffd59a, 1.3, 14, 0); workLight.position.set(0, 4.8, -5.5); folioRoom.add(workLight);
+        function updateFolio(t) {
+            blinkers.forEach(b => {
+                const on = reduceMotion.matches ? 1 : (Math.sin((t + b.phase) * Math.PI * 1.6) > 0 ? 1 : 0.15);
+                b.lamp.material.color.setHex(on > 0.5 ? AMBER : 0x4a3410);
+                b.light.intensity = on;
+            });
+        }
+        // the panel's "See Our Work" button walks you over to the Our Work room
+        panelBody.addEventListener('click', (e) => { const b = e.target.closest('[data-room]'); if (b) { hidePanel(); goRoom(b.dataset.room); } });
+
         // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
         // see the Welcome section backward on the glass, and through it the real
@@ -2797,6 +2929,11 @@ function flechaPortalRoom() {
                 // the questionnaire: open it in a new tab, or download the PDF
                 if (u.download) { const a = document.createElement('a'); a.href = u.href; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
                 else window.open(u.href, '_blank', 'noopener');
+            } else if (u.kind === 'folio') {
+                showPanel('<div class="prp-kicker">Portfolio · Under construction</div><h4>Coming soon</h4>' +
+                    "<p>We're putting together our client projects. Check back soon to see real websites we've built.</p>" +
+                    '<p>In the meantime, take a look at our demo sites.</p>' +
+                    '<div class="prp-actions"><button type="button" class="prp-btn" data-room="work">See Our Work ›</button></div>');
             } else if (u.kind === 'step') {
                 const S = u.data;
                 showPanel('<div class="prp-kicker">How It Works · Step ' + S.n + ' of 4</div><h4>' + esc(S.title) + '</h4><p>' + esc(S.desc) + '</p>' +
@@ -2846,6 +2983,7 @@ function flechaPortalRoom() {
             if (current === 'welcome') return Math.hypot(x - LOGO.x, z - LOGO.z) < 2.9;
             if (current === 'contact') return Math.hypot(x - KIOSK.x, z - KIOSK.z) < 1.5;
             if (current === 'process') return Math.abs(x) > HALL - 0.6;
+            if (current === 'portfolio') return z < TAPE_Z + 2.8;   // stay back from the caution tape and barricades
             if (current === 'consult') return Math.abs(x) < TABLE.w / 2 + 1.4 && Math.abs(z - TABLE.z) < TABLE.d / 2 + 0.6;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
@@ -2938,7 +3076,8 @@ function flechaPortalRoom() {
                 if (current === 'welcome') { logo.rotation.y = Math.sin(t * 0.45) * 0.35; logo.position.y = LOGO.y + Math.sin(t * 1.1) * 0.12; }
                 if (current === 'contact' && now - lastDots > 33) { lastDots = now; paintDots(backDots, t, 0); paintDots(sideDots, t, 2); }
             }
-            if (current === 'process') updateHall(now);   // progress line + drawings (drawings are already finished for less motion)
+            if (current === 'process') updateHall(now);
+            if (current === 'portfolio') updateFolio(now / 1000);   // progress line + drawings (drawings are already finished for less motion)
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
             renderer.render(scene, camera);
         }
