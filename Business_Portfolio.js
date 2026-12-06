@@ -1572,10 +1572,16 @@ function flechaRel(r, s) {
 //     the far wall, caution tape across the room, traffic cones, barricades with
 //     blinking lights, stacked crates and empty "Coming Soon" frames. The sign
 //     offers a shortcut to Our Work. A "Welcome" doorway leads back.
+//   Privacy Policy (off the Contact room, like the footer link after the Contact
+//     section): the policy's title and intro on the far wall and one panel per
+//     section on the side walls, using the exact text from the website's Privacy
+//     Policy window (so they always match), and a floating shield with a lock.
+//     Click a panel to read it, or email us from User Rights.
 //   Contact: the Contact Us section in 3D. Email and phone cards (click
 //     to email or call), a kiosk that opens the consultation form right in the
 //     room (it sends through the website's own form, so requests arrive the
-//     same way), the dot shimmer on the walls, and a "Welcome" doorway back.
+//     same way), the dot shimmer on the walls, a smaller "Privacy Policy" doorway
+//     on the left wall, and a "Welcome" doorway back.
 // Click a doorway or walk into it to change rooms (a quick fade between them).
 // Drag to look, click the floor or use W A S D / arrow keys to walk (hold Shift
 // to go faster), and the Exit button or Esc returns to the page right where the
@@ -1837,11 +1843,11 @@ function flechaPortalRoom() {
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
         // the rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group();
-        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom);
-        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom };
-        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio' };
-        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [] };   // what can be clicked in each room
+        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group(), privacyRoom = new THREE.Group();
+        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom, privacyRoom);
+        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom, privacy: privacyRoom };
+        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio', privacy: 'Privacy Policy' };
+        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [], privacy: [] };   // what can be clicked in each room
         const exits = [];   // every doorway: which room it's in, where it is, and where it leads
         let current = 'welcome';
         const disposables = [];
@@ -1976,6 +1982,7 @@ function flechaPortalRoom() {
         // wallZ: the wall it sits in; rotY: Math.PI for the entrance wall (faces the back of the room)
         function doorway(group, x, wallZ, rotY, signText, arrowLeft, userData) {
             const g = new THREE.Group(); g.position.set(x, 0, wallZ); g.rotation.y = rotY; group.add(g);
+            if (userData.small) g.scale.setScalar(0.8);   // a quieter door, like a footer link
             const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.9), new THREE.MeshBasicMaterial({ map: tex(512, 768, (c, w, h) => {
                 const grd = c.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, h * 0.6);
                 grd.addColorStop(0, '#f0dcff'); grd.addColorStop(0.25, '#b580e6'); grd.addColorStop(0.7, '#3b2a6a'); grd.addColorStop(1, '#0d0b11');
@@ -2032,7 +2039,8 @@ function flechaPortalRoom() {
         doorway(folioRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
 
         // plain entrance walls (Welcome has the screen there instead)
-        [consultRoom, processRoom, workRoom, priceRoom, folioRoom].forEach(grp => {
+        doorway(privacyRoom, 0, D / 2, Math.PI, '‹  CONTACT US', true, { kind: 'room', to: 'contact', label: 'Back to Contact Us' });
+        [consultRoom, processRoom, workRoom, priceRoom, folioRoom, privacyRoom].forEach(grp => {
             const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
             wall.position.set(0, H / 2 - 0.1, D / 2); grp.add(wall);
         });
@@ -2045,6 +2053,8 @@ function flechaPortalRoom() {
         const wall3 = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
         wall3.position.set(0, H / 2 - 0.1, D / 2); contactRoom.add(wall3);
         doorway(contactRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
+        // the Privacy Policy, like the footer link that comes after the Contact section: a smaller door on the left wall
+        doorway(contactRoom, -W / 2, -3, Math.PI / 2, 'PRIVACY POLICY  ›', false, { kind: 'room', to: 'privacy', label: 'Go to the Privacy Policy', small: true });
 
         // the dot shimmer (like the website's Contact section): purple dots on the walls,
         // brightest toward the middle, with a soft light sweeping across every few seconds
@@ -2721,6 +2731,104 @@ function flechaPortalRoom() {
         // the panel's "See Our Work" button walks you over to the Our Work room
         panelBody.addEventListener('click', (e) => { const b = e.target.closest('[data-room]'); if (b) { hidePanel(); goRoom(b.dataset.room); } });
 
+        // ---- Privacy Policy ----
+        // The text comes straight from the website's Privacy Policy window
+        // (#privacyModal in index.html), so editing it there updates this room too.
+        // The far wall has the title and intro; each section gets a panel on a side wall.
+        const policy = (function readPolicy() {
+            const box = document.querySelector('#privacyModal .modal-body-legal');
+            const list = [];
+            if (box) Array.from(box.children).forEach(el => {
+                if (/^H[23]$/.test(el.tagName)) list.push({ title: el.textContent.trim(), text: [] });
+                else if (el.tagName === 'P' && list.length) list[list.length - 1].text.push(el.textContent.replace(/\s+/g, ' ').trim());
+            });
+            if (list.length) return list;
+            return [   // fallback if the window isn't on this page
+                { title: 'Privacy Policy', text: ['Your privacy is a priority. This policy explains what data we collect, why we need it, and how you can control it.'] },
+                { title: 'Data Collection', text: ['We only collect your phone number and email only when you request a consultation.'] },
+                { title: 'Third-Party Sharing', text: ['We never share your data.'] },
+                { title: 'User Rights', text: ['You have the right to delete your information at any time. Simply email us at ' + EMAIL + '.'] }
+            ];
+        })();
+        const privIntro = policy[0], sections = policy.slice(1);
+
+        const privBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.1, 0.05, 0.9, 0.42]));
+        privBack.position.set(0, H / 2, -D / 2 + 0.03); privacyRoom.add(privBack);
+        [-1, 1].forEach(sd => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(D, H), welcomeSide);
+            m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; privacyRoom.add(m);
+        });
+        const privTitle = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2100, 330, (g, w) => {
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            if ('letterSpacing' in g) g.letterSpacing = '12px';
+            g.fillStyle = '#fff'; g.font = font('900', 110); g.fillText(privIntro.title.toUpperCase(), w / 2, 80, w - 60);
+            const lg = g.createLinearGradient(w / 2 - 140, 0, w / 2 + 140, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, '#d4a5ff'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 140, 155, 280, 6);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            g.fillStyle = 'rgba(224,224,224,.9)'; g.font = font('400', 44);
+            wrap(g, privIntro.text.join(' '), w - 200).slice(0, 2).forEach((l, i) => g.fillText(l, w / 2, 230 + i * 62, w - 60));
+        }) }));
+        privTitle.position.set(0, 4.55, -D / 2 + 0.06); privacyRoom.add(privTitle);
+
+        // a panel per section: the heading and as much text as fits (the smallest size that fits is used)
+        function policyPanel(sec, pw, ph) {
+            const cw = Math.round(pw * 200), chh = Math.round(ph * 200);
+            return tex(cw, chh, (g, w, h) => {
+                g.fillStyle = '#16131c'; g.fillRect(0, 0, w, h);
+                g.strokeStyle = '#3a3a3a'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
+                g.fillStyle = '#d4a5ff'; g.fillRect(0, 0, w, 6);
+                if ('letterSpacing' in g) g.letterSpacing = '3px';
+                g.fillStyle = '#e8ccff'; g.font = font('800', 40); g.textBaseline = 'alphabetic';
+                g.fillText(sec.title.toUpperCase(), 40, 74, w - 80);
+                if ('letterSpacing' in g) g.letterSpacing = '0px';
+                const body = sec.text.join('  ');
+                let size = 56, lines;
+                for (; size >= 18; size -= 2) {
+                    g.font = font('400', size);
+                    lines = wrap(g, body, w - 80);
+                    if (100 + lines.length * size * 1.45 < h - 24 && lines.every(l => g.measureText(l).width <= w - 80)) break;
+                }
+                g.fillStyle = '#e0e0e0';
+                lines.forEach((l, i) => g.fillText(l, 40, 100 + size * 1.05 + i * size * 1.45, w - 80));
+            });
+        }
+        const PRIV_SPOTS = [[-1, 5.2], [-1, 0.6], [-1, -4.0], [1, 4.6], [1, -2.0]];   // [wall side, z] for up to 5 sections
+        sections.slice(0, PRIV_SPOTS.length).forEach((sec, k) => {
+            const [side, z] = PRIV_SPOTS[k], len = sec.text.join(' ').length;
+            const pw = len > 250 ? 5.6 : side > 0 ? 4.6 : 4.0, ph = len > 250 ? 3.6 : side > 0 ? 3.3 : 2.7;   // long sections get a bigger panel
+            const pnl = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ fog: false, map: policyPanel(sec, pw, ph) }));
+            pnl.position.set(side * (W / 2 - 0.07), 2.6, z); pnl.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; privacyRoom.add(pnl);
+            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.03, ph + 0.1, pw + 0.1)), new THREE.LineBasicMaterial({ color: PURPLE }));
+            edge.position.set(side * (W / 2 - 0.08), 2.6, z); privacyRoom.add(edge);
+            pnl.userData = { kind: 'policy', data: sec, glow: edge, label: sec.title };
+            roomClick.privacy.push(pnl);
+        });
+
+        // a floating shield with a lock, over a glowing ring
+        const SHIELD = { x: 0, z: -5 };
+        const shieldShape = new THREE.Shape();
+        shieldShape.moveTo(0, 1); shieldShape.lineTo(0.8, 0.72); shieldShape.lineTo(0.8, 0.05);
+        shieldShape.quadraticCurveTo(0.78, -0.65, 0, -1.05); shieldShape.quadraticCurveTo(-0.78, -0.65, -0.8, 0.05);
+        shieldShape.lineTo(-0.8, 0.72); shieldShape.closePath();
+        const shieldGeo = new THREE.ExtrudeGeometry(shieldShape, { depth: 0.22, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }); shieldGeo.center();
+        const shield = new THREE.Group(); shield.position.set(SHIELD.x, 1.5, SHIELD.z); privacyRoom.add(shield);
+        shield.add(new THREE.Mesh(shieldGeo, new THREE.MeshStandardMaterial({ color: 0x5b3d8a, emissive: 0x2a1650, metalness: 0.5, roughness: 0.3 })));
+        const lockFace = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, map: tex(256, 256, (g, w) => {
+            g.strokeStyle = '#e8ccff'; g.fillStyle = '#e8ccff'; g.lineWidth = 16; g.lineCap = 'round';
+            g.beginPath(); g.arc(w / 2, 112, 38, Math.PI, 0); g.lineTo(w / 2 + 38, 128); g.moveTo(w / 2 - 38, 128); g.lineTo(w / 2 - 38, 112); g.stroke();
+            g.beginPath(); if (g.roundRect) g.roundRect(w / 2 - 62, 124, 124, 92, 14); else g.rect(w / 2 - 62, 124, 124, 92); g.fill();
+            g.fillStyle = '#5b3d8a'; g.beginPath(); g.arc(w / 2, 162, 12, 0, Math.PI * 2); g.fill(); g.fillRect(w / 2 - 5, 166, 10, 26);
+        }) }));
+        lockFace.position.z = 0.2; shield.add(lockFace);
+        const lockBack = lockFace.clone(); lockBack.position.z = -0.2; lockBack.rotation.y = Math.PI; shield.add(lockBack);
+        const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.035, 8, 80), new THREE.MeshBasicMaterial({ color: PURPLE }));
+        shieldRing.rotation.x = Math.PI / 2; shieldRing.position.set(SHIELD.x, 0.04, SHIELD.z); privacyRoom.add(shieldRing);
+        const shieldLight = new THREE.PointLight(PURPLE, 1.6, 9, 0); shieldLight.position.set(SHIELD.x, 3.4, SHIELD.z + 2.5); privacyRoom.add(shieldLight);
+        const shieldHit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.3, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
+        shield.add(shieldHit);
+        shieldHit.userData = { kind: 'policy', data: privIntro, label: 'Your privacy is a priority' };
+        roomClick.privacy.push(shieldHit);
+
         // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
         // see the Welcome section backward on the glass, and through it the real
@@ -2929,6 +3037,10 @@ function flechaPortalRoom() {
                 // the questionnaire: open it in a new tab, or download the PDF
                 if (u.download) { const a = document.createElement('a'); a.href = u.href; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
                 else window.open(u.href, '_blank', 'noopener');
+            } else if (u.kind === 'policy') {
+                const sec = u.data, mail = /user rights/i.test(sec.title) || sec === privIntro;
+                showPanel('<div class="prp-kicker">Privacy Policy</div><h4>' + esc(sec.title) + '</h4>' + sec.text.map(t => '<p>' + esc(t) + '</p>').join('') +
+                    (mail ? '<div class="prp-actions"><a class="prp-btn" href="mailto:' + esc(EMAIL) + '">Email us</a></div>' : ''));
             } else if (u.kind === 'folio') {
                 showPanel('<div class="prp-kicker">Portfolio · Under construction</div><h4>Coming soon</h4>' +
                     "<p>We're putting together our client projects. Check back soon to see real websites we've built.</p>" +
@@ -2984,6 +3096,7 @@ function flechaPortalRoom() {
             if (current === 'contact') return Math.hypot(x - KIOSK.x, z - KIOSK.z) < 1.5;
             if (current === 'process') return Math.abs(x) > HALL - 0.6;
             if (current === 'portfolio') return z < TAPE_Z + 2.8;   // stay back from the caution tape and barricades
+            if (current === 'privacy') return Math.hypot(x - SHIELD.x, z - SHIELD.z) < 1.8;   // walk around the shield
             if (current === 'consult') return Math.abs(x) < TABLE.w / 2 + 1.4 && Math.abs(z - TABLE.z) < TABLE.d / 2 + 0.6;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
@@ -3078,6 +3191,7 @@ function flechaPortalRoom() {
             }
             if (current === 'process') updateHall(now);
             if (current === 'portfolio') updateFolio(now / 1000);   // progress line + drawings (drawings are already finished for less motion)
+            if (current === 'privacy' && !reduceMotion.matches) { shield.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; shield.position.y = 1.5 + Math.sin(now / 1000 * 1.1) * 0.1; }   // the shield floats and turns
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
             renderer.render(scene, camera);
         }
