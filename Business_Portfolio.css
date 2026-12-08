@@ -5286,6 +5286,131 @@ section::before {
         line-height: 1.5;
     }
 
+    /* the Map button (left of Exit) and the room map it opens.
+       Rooms are drawn by Business_Portfolio.js; colors and sizes are here. */
+    .portal-room-mapbtn {
+        position: absolute;
+        top: 14px;
+        right: 130px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font: inherit;
+        font-size: 0.8rem;
+        font-weight: 800;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--purple-accent);
+        background: rgba(10, 10, 10, 0.7);
+        border: 1px solid rgba(212, 165, 255, 0.55);
+        border-radius: 4px;
+        padding: 0.6rem 1rem;
+        cursor: pointer;
+        z-index: 5;   /* stays above the open map, so it can close it too */
+    }
+
+    .portal-room-mapbtn svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linejoin: round;
+    }
+
+    .portal-room-mapbtn:hover { background: rgba(212, 165, 255, 0.12); }
+    .portal-room-mapbtn.is-on { background: var(--purple-accent); color: var(--black); }
+    .portal-room-mapbtn:focus-visible { outline: 2px solid var(--text-white); outline-offset: 3px; }
+
+    .portal-room .prm {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(6, 4, 12, 0.82);
+        -webkit-backdrop-filter: blur(2px);
+                backdrop-filter: blur(2px);
+    }
+
+    .portal-room .prm[hidden] { display: none; }
+
+    .prm-box {
+        position: relative;
+        width: min(760px, calc(100% - 48px));
+        max-height: calc(100% - 120px);
+        overflow-y: auto;
+        background: rgba(18, 15, 24, 0.96);
+        border: 1px solid rgba(212, 165, 255, 0.45);
+        border-radius: 8px;
+        padding: 1.5rem 1.75rem 1.2rem;
+        text-align: center;
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.6), 0 0 28px rgba(212, 165, 255, 0.15);
+        /* faint dot grid, like a blueprint */
+        background-image: radial-gradient(rgba(212, 165, 255, 0.12) 1px, transparent 1.5px);
+        background-size: 24px 24px;
+    }
+
+    .prm-title {
+        color: var(--text-white);
+        font-weight: 900;
+        letter-spacing: 4px;
+        text-transform: uppercase;
+        font-size: 1.05rem;
+    }
+
+    .prm-sub { color: var(--text-gray); font-size: 0.85rem; margin: 0.2rem 0 0.6rem; }
+
+    .prm-svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+    .prm-link { stroke: #6b5a8a; stroke-width: 2; }
+    .prm-link--side { stroke-dasharray: 4 4; }
+
+    .prm-room { cursor: pointer; outline: none; }
+    .prm-room rect { fill: #1a1426; stroke: #4a3d63; stroke-width: 1.5; transition: fill 0.15s ease, stroke 0.15s ease; }
+    .prm-room:hover rect,
+    .prm-room:focus-visible rect { fill: #2a1f3d; stroke: var(--purple-accent); }
+    .prm-room.is-here rect { fill: #3a2860; stroke: var(--purple-light); stroke-width: 2.5; }
+    .prm-room text { pointer-events: none; }
+
+    .prm-label { fill: var(--text-white); font-size: 14px; font-weight: 600; text-anchor: middle; }
+    .prm-label--big { font-size: 16px; font-weight: 800; letter-spacing: 3px; }
+    .prm-room--small .prm-label { fill: #cfc4e0; font-size: 12px; font-weight: 500; }
+    .prm-tag { fill: #f0b45a; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-anchor: end; }
+
+    .prm-you { pointer-events: none; }
+    .prm-you-dot { fill: var(--purple-accent); }
+    .prm-you-ring { fill: none; stroke: var(--purple-accent); stroke-width: 2; opacity: 0.5; transform-box: fill-box; transform-origin: center; }
+
+    .prm-desc { min-height: 1.4em; margin-top: 0.5rem; color: var(--purple-light); font-size: 0.92rem; }
+
+    .prm-keys { margin-top: 0.4rem; color: #8a7da0; font-size: 0.75rem; }
+
+    .prm-keys kbd {
+        font-family: inherit;
+        color: var(--text-white);
+        border: 1px solid #555;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
+        font-size: 0.72rem;
+    }
+
+    .prm-close {
+        position: absolute;
+        top: 6px;
+        right: 10px;
+        background: none;
+        border: 0;
+        color: var(--text-gray);
+        font-size: 1.5rem;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .prm-close:hover { color: var(--text-white); }
+
     .portal-room-note {
         position: absolute;
         left: 50%;
@@ -5300,6 +5425,15 @@ section::before {
 
 @keyframes introEnterPulse {
     50% { box-shadow: 0 0 30px rgba(212, 165, 255, 0.8); }
+}
+
+/* the pulsing ring around "you are here" on the room map (skipped for less motion) */
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .prm-you-ring { animation: prmPulse 1.8s ease-in-out infinite; }
+}
+
+@keyframes prmPulse {
+    50% { transform: scale(1.6); opacity: 0.15; }
 }
 
 @media (prefers-reduced-motion: reduce) {

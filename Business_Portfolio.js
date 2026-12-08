@@ -1600,10 +1600,20 @@ function flechaPortalRoom() {
     room.innerHTML =
         '<div class="portal-room-brand">FLECHA <span>WEB DESIGN</span></div>' +
         '<button type="button" class="portal-room-exit">Exit ✕</button>' +
-        '<div class="portal-room-hint"><kbd>Drag</kbd> look &nbsp;·&nbsp; <kbd>W A S D</kbd> or click the floor to walk &nbsp;·&nbsp; <kbd>Shift</kbd> faster &nbsp;·&nbsp; click things to explore &nbsp;·&nbsp; doorways change rooms &nbsp;·&nbsp; <kbd>Esc</kbd> exit</div>' +
+        '<button type="button" class="portal-room-mapbtn" aria-label="Open the map (M)" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Map</button>' +
+        '<div class="portal-room-hint"><kbd>Drag</kbd> look &nbsp;·&nbsp; <kbd>W A S D</kbd> or click the floor to walk &nbsp;·&nbsp; <kbd>Shift</kbd> faster &nbsp;·&nbsp; click things to explore &nbsp;·&nbsp; doorways change rooms &nbsp;·&nbsp; <kbd>M</kbd> map &nbsp;·&nbsp; <kbd>Esc</kbd> exit</div>' +
         '<div class="portal-room-where" style="position:absolute;top:44px;left:20px;color:#d4a5ff;font-size:0.72rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;pointer-events:none;"></div>' +
         '<div class="portal-room-tip" hidden></div>' +
         '<div class="portal-room-panel"><button type="button" class="prp-close" aria-label="Close">×</button><div class="prp-body"></div></div>' +
+        // the map of all the rooms (top view), opened with the Map button or the M key
+        '<div class="prm" hidden role="dialog" aria-modal="true" aria-label="Portal map"><div class="prm-box">' +
+            '<button type="button" class="prm-close" aria-label="Close the map">×</button>' +
+            '<div class="prm-title">Portal Map</div>' +
+            '<div class="prm-sub">Click a room to go there</div>' +
+            '<svg class="prm-svg" viewBox="0 0 640 370"></svg>' +
+            '<div class="prm-desc" aria-live="polite"></div>' +
+            '<div class="prm-keys"><kbd>M</kbd> or <kbd>Esc</kbd> to close</div>' +
+        '</div></div>' +
         // the consultation form, opened from the kiosk in the Contact room
         '<div class="prf" hidden><div class="prf-box" role="dialog" aria-modal="true" aria-label="Request a consultation">' +
             '<button type="button" class="prf-close" aria-label="Close">×</button>' +
@@ -1651,6 +1661,7 @@ function flechaPortalRoom() {
     const pageTime = document.getElementById('preferred_time');
     const pageDate = document.getElementById('preferred_date');
     let formOn = false;
+    let mapOn = false, closeMap = () => {};   // the room map (set up in build)
 
     function copyTimes() {   // the time choices, including any marked "Booked" for the chosen day
         if (!pageTime) return;
@@ -1753,7 +1764,7 @@ function flechaPortalRoom() {
     });
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !room.classList.contains('is-on')) return;
-        if (formOn) closeForm(); else if (panel.classList.contains('is-on')) hidePanel(); else close();
+        if (formOn) closeForm(); else if (mapOn) closeMap(); else if (panel.classList.contains('is-on')) hidePanel(); else close();
     });
 
     // ---- the 3D scene ----
@@ -3080,6 +3091,8 @@ function flechaPortalRoom() {
             if (!running || formOn) return;
             if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;   // typing in the form
             const k = e.key.toLowerCase();
+            if (k === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (mapOn) closeMap(); else openMap(); return; }
+            if (mapOn) return;   // no walking while the map is open
             if (k === 'shift') keys.shift = true;
             if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys[k] = true; e.preventDefault(); }
         });
@@ -3196,6 +3209,85 @@ function flechaPortalRoom() {
             renderer.render(scene, camera);
         }
 
+        // ---- the room map: a top view of every room, opened with the Map button or M ----
+        // Rooms sit roughly where their doors are (seen from the Welcome room's entrance):
+        // Our Work, How It Works and Consultation down the left, Pricing and Contact down
+        // the right, Portfolio past the far wall, and Privacy Policy off Contact.
+        // Click a room to go straight there. Edit the boxes, lines and descriptions here.
+        const MAP_ROOMS = {
+            portfolio: { x: 270, y: 26, w: 120, h: 40, label: 'Portfolio', desc: 'Our portfolio, under construction for now', tag: 'UNDER CONSTRUCTION' },
+            welcome:   { x: 250, y: 108, w: 160, h: 176, label: 'WELCOME', desc: 'The starting room, with doors to the main rooms', big: true },
+            work:      { x: 52, y: 121, w: 140, h: 38, label: 'Our Work', desc: 'Websites we’ve built for businesses, schools and nonprofits' },
+            process:   { x: 52, y: 183, w: 140, h: 38, label: 'How It Works', desc: 'Our 4 steps, from free consultation to launch' },
+            consult:   { x: 52, y: 245, w: 140, h: 38, label: 'Consultation', desc: 'Before Your Consultation: the questionnaire to fill out before we meet' },
+            pricing:   { x: 468, y: 121, w: 140, h: 38, label: 'Pricing', desc: 'Pay once or monthly plans for every kind of site' },
+            contact:   { x: 468, y: 245, w: 140, h: 38, label: 'Contact Us', desc: 'Email, phone, and booking a consultation' },
+            privacy:   { x: 488, y: 314, w: 100, h: 30, label: 'Privacy Policy', desc: 'What data we collect and how you can control it', small: true }
+        };
+        // lines between rooms that share a door: [x1, y1, x2, y2, dashed]
+        const MAP_LINKS = [
+            [330, 66, 330, 108], [192, 140, 250, 140], [192, 264, 250, 264], [122, 159, 122, 183], [122, 221, 122, 245],
+            [410, 140, 468, 140], [410, 264, 468, 264], [538, 159, 538, 245], [538, 283, 538, 314, true]
+        ];
+        const mapEl = room.querySelector('.prm'), mapSvg = mapEl.querySelector('.prm-svg'), mapDesc = mapEl.querySelector('.prm-desc');
+        const mapBtn = room.querySelector('.portal-room-mapbtn');
+        const NS = 'http://www.w3.org/2000/svg';
+        const svgEl = (tag, attrs, parent) => { const el = document.createElementNS(NS, tag); for (const a in attrs) el.setAttribute(a, attrs[a]); parent.appendChild(el); return el; };
+        MAP_LINKS.forEach(([x1, y1, x2, y2, dash]) => svgEl('line', { x1, y1, x2, y2, class: 'prm-link' + (dash ? ' prm-link--side' : '') }, mapSvg));
+        const mapGroups = {};
+        Object.keys(MAP_ROOMS).forEach(name => {
+            const r = MAP_ROOMS[name];
+            const g = svgEl('g', { class: 'prm-room' + (r.small ? ' prm-room--small' : ''), tabindex: '0', role: 'button', 'aria-label': 'Go to ' + ROOM_NAMES[name] }, mapSvg);
+            svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 5 }, g);
+            const t = svgEl('text', { x: r.x + r.w / 2, y: r.big ? r.y + 30 : r.y + r.h / 2 + 5, class: r.big ? 'prm-label prm-label--big' : 'prm-label' }, g);
+            t.textContent = r.label;
+            if (r.tag) { const tg = svgEl('text', { x: r.x + r.w, y: r.y - 6, class: 'prm-tag' }, g); tg.textContent = r.tag; }
+            const say = () => { mapDesc.textContent = ROOM_NAMES[name] + ': ' + r.desc; };
+            const unsay = () => { mapDesc.textContent = 'You are here: ' + ROOM_NAMES[current]; };
+            g.addEventListener('pointerenter', say); g.addEventListener('focus', say);
+            g.addEventListener('pointerleave', unsay); g.addEventListener('blur', unsay);
+            const go = () => { closeMap(); if (name !== current) goRoom(name); };
+            g.addEventListener('click', go);
+            g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+            mapGroups[name] = g;
+        });
+        // "you are here": a dot with a pulsing ring and an arrow showing which way you face
+        const you = svgEl('g', { class: 'prm-you' }, mapSvg);
+        svgEl('circle', { r: 12, class: 'prm-you-ring' }, you);
+        svgEl('circle', { r: 6, class: 'prm-you-dot' }, you);
+        const youArrow = svgEl('path', { d: 'M0,-19 L5.5,-10 L-5.5,-10Z', class: 'prm-you-dot' }, you);
+        function openMap() {
+            if (mapOn || switching || formOn) return;
+            mapOn = true;
+            for (const k in keys) keys[k] = false;
+            me.tx = null; marker.material.opacity = 0;
+            hidePanel(); if (hover) setHover(null);
+            for (const k in mapGroups) mapGroups[k].classList.toggle('is-here', k === current);
+            const r = MAP_ROOMS[current];
+            // the dot sits just outside a small room's box (so it never covers the name);
+            // inside the big Welcome box it shows roughly where you stand
+            let px = r.x < 200 ? r.x - 18 : r.x + r.w + 18, py = r.y + r.h / 2;
+            if (r.big) { px = r.x + r.w / 2 + (me.x / W) * (r.w - 30); py = r.y + r.h / 2 + 18 + (me.z / D) * (r.h - 70); }
+            you.setAttribute('transform', 'translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')');
+            youArrow.setAttribute('transform', 'rotate(' + (-me.yaw * 180 / Math.PI).toFixed(1) + ')');
+            mapEl.hidden = false;
+            mapBtn.setAttribute('aria-expanded', 'true');
+            mapBtn.classList.add('is-on');
+            mapGroups[current].focus({ preventScroll: true });   // keyboard users start on their own room
+            mapDesc.textContent = 'You are here: ' + ROOM_NAMES[current];
+        }
+        closeMap = function () {
+            if (!mapOn) return;
+            mapOn = false;
+            mapEl.hidden = true;
+            mapBtn.setAttribute('aria-expanded', 'false');
+            mapBtn.classList.remove('is-on');
+            cvs.focus && cvs.focus({ preventScroll: true });
+        };
+        mapBtn.addEventListener('click', () => { if (mapOn) closeMap(); else openMap(); });
+        mapEl.querySelector('.prm-close').addEventListener('click', () => closeMap());
+        mapEl.addEventListener('click', (e) => { if (e.target === mapEl) closeMap(); });   // click outside the map box
+
         return {
             start() {
                 setRoom('welcome');
@@ -3216,6 +3308,7 @@ function flechaPortalRoom() {
                 for (const k in keys) keys[k] = false;
                 if (hover) setHover(null);
                 closeForm();
+                closeMap();
             }
         };
     }
