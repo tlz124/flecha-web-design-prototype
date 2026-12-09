@@ -1568,6 +1568,11 @@ function flechaRel(r, s) {
 //   Pricing: the pricing stage (Pay Once on the raised top row, Monthly
 //     in front, and a sign that switches Non-E-Commerce / E-Commerce), the
 //     Contact Us and Our Work doorways, and a "Welcome" doorway back.
+//   Social Media (far wall of Welcome, right side, across from Portfolio): one
+//     tile per platform on the far wall. X is live (its link comes from the
+//     "Follow us on X" link in the website footer); the others say "Coming soon"
+//     until a link is added in SOCIALS below. A small floating chat bubble in the
+//     middle, and a "Welcome" doorway back.
 //   Portfolio: under construction for now. A big "Under Construction" sign on
 //     the far wall, caution tape across the room, traffic cones, barricades with
 //     blinking lights, stacked crates and empty "Coming Soon" frames. The sign
@@ -1858,11 +1863,11 @@ function flechaPortalRoom() {
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
         // the rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group(), privacyRoom = new THREE.Group(), accessRoom = new THREE.Group();
-        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom, privacyRoom, accessRoom);
-        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom, privacy: privacyRoom, access: accessRoom };
-        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio', privacy: 'Privacy Policy', access: 'Accessibility Statement' };
-        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [], privacy: [], access: [] };   // what can be clicked in each room
+        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group(), privacyRoom = new THREE.Group(), accessRoom = new THREE.Group(), socialRoom = new THREE.Group();
+        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom, privacyRoom, accessRoom, socialRoom);
+        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom, privacy: privacyRoom, access: accessRoom, social: socialRoom };
+        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio', privacy: 'Privacy Policy', access: 'Accessibility Statement', social: 'Social Media' };
+        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [], privacy: [], access: [], social: [] };   // what can be clicked in each room
         const exits = [];   // every doorway: which room it's in, where it is, and where it leads
         let current = 'welcome';
         const disposables = [];
@@ -2028,6 +2033,8 @@ function flechaPortalRoom() {
         doorway(welcomeRoom, W / 2, -7, -Math.PI / 2, 'PRICING  ›', false, { kind: 'room', to: 'pricing', label: 'Go to Pricing' });
         // ...and Portfolio (under construction) in the far-left corner, next to Our Work
         doorway(welcomeRoom, -8.3, -D / 2, 0, 'PORTFOLIO  ›', false, { kind: 'room', to: 'portfolio', label: 'Go to Portfolio (under construction)' });
+        // Social Media: the far wall's right side, across from Portfolio
+        doorway(welcomeRoom, 8.3, -D / 2, 0, 'SOCIAL MEDIA  ›', false, { kind: 'room', to: 'social', label: 'Go to Social Media' });
         doorway(welcomeRoom, W / 2, -1, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact' });
 
         // Before Your Consultation: on to How It Works (right wall, far end) and back to Welcome
@@ -2056,7 +2063,8 @@ function flechaPortalRoom() {
         // plain entrance walls (Welcome has the screen there instead)
         doorway(privacyRoom, 0, D / 2, Math.PI, '‹  CONTACT US', true, { kind: 'room', to: 'contact', label: 'Back to Contact Us' });
         doorway(accessRoom, 0, D / 2, Math.PI, '‹  CONTACT US', true, { kind: 'room', to: 'contact', label: 'Back to Contact Us' });
-        [consultRoom, processRoom, workRoom, priceRoom, folioRoom, privacyRoom, accessRoom].forEach(grp => {
+        doorway(socialRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
+        [consultRoom, processRoom, workRoom, priceRoom, folioRoom, privacyRoom, accessRoom, socialRoom].forEach(grp => {
             const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
             wall.position.set(0, H / 2 - 0.1, D / 2); grp.add(wall);
         });
@@ -2938,6 +2946,91 @@ function flechaPortalRoom() {
         emblemHit.userData = { kind: 'policy', kicker: 'Accessibility Statement', data: { title: 'Our Commitment', text: accIntro.text }, label: 'Our commitment to accessibility' };
         roomClick.access.push(emblemHit);
 
+        // ---- Social Media ----
+        // One tile per platform on the far wall. To add a platform, put its link in
+        // "url" below and its tile lights up and opens it. X's link is read from the
+        // "Follow us on X" link in the website footer, so updating it there updates this room too.
+        // (Tiles show the platform names, not their logos.)
+        const footX = document.querySelector('.footer-follow');
+        const SOCIALS = [
+            { name: 'X',         url: footX ? footX.href : '',  blurb: 'Follow Flecha Web Design on X for new work, website tips and updates.' },
+            { name: 'Instagram', url: '', blurb: '' },
+            { name: 'Facebook',  url: '', blurb: '' },
+            { name: 'LinkedIn',  url: '', blurb: '' }
+        ];
+        // the handle from a link like https://x.com/flecha (nothing shown while it's still a placeholder)
+        const handleOf = (u) => { const m = /^https?:\/\/[^/]+\/@?([A-Za-z0-9_.]+)\/?$/.exec(u || ''); return m && !/YOUR_/i.test(m[1]) ? '@' + m[1] : ''; };
+
+        const socBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.12, 0.04, 0.88, 0.26]));
+        socBack.position.set(0, H / 2, -D / 2 + 0.03); socialRoom.add(socBack);
+        [-1, 1].forEach(sd => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(D, H), welcomeSide);
+            m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; socialRoom.add(m);
+        });
+        const socTitle = new THREE.Mesh(new THREE.PlaneGeometry(14, 2), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2100, 300, (g, w) => {
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            if ('letterSpacing' in g) g.letterSpacing = '12px';
+            g.fillStyle = '#fff'; g.font = font('900', 110); g.fillText('SOCIAL MEDIA', w / 2, 80, w - 60);
+            const lg = g.createLinearGradient(w / 2 - 140, 0, w / 2 + 140, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, '#d4a5ff'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 140, 155, 280, 6);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            g.fillStyle = 'rgba(224,224,224,.9)'; g.font = font('400', 46);
+            g.fillText('Follow along for new work, website tips and updates. More platforms coming soon.', w / 2, 232, w - 80);
+        }) }));
+        socTitle.position.set(0, 4.95, -D / 2 + 0.06); socialRoom.add(socTitle);
+
+        // the platform tiles: live ones glow and say FOLLOW, the rest say COMING SOON
+        const TILE_W = 3.2, TILE_H = 2.3, TILE_GAP = 3.9, TILE_Y = 2.65;
+        const socTiles = [];
+        SOCIALS.forEach((sp, k) => {
+            const live = !!sp.url, x = (k - (SOCIALS.length - 1) / 2) * TILE_GAP;
+            const t = new THREE.Mesh(new THREE.PlaneGeometry(TILE_W, TILE_H), new THREE.MeshBasicMaterial({ fog: false, map: tex(640, 460, (g, w, h) => {
+                g.fillStyle = live ? '#1d1529' : '#121016'; g.fillRect(0, 0, w, h);
+                g.strokeStyle = live ? '#d4a5ff' : '#3a3a3a'; g.lineWidth = live ? 8 : 4; g.strokeRect(4, 4, w - 8, h - 8);
+                g.textAlign = 'center'; g.textBaseline = 'middle';
+                g.fillStyle = live ? '#ffffff' : '#6d6578';
+                g.font = font('900', sp.name.length <= 2 ? 190 : 84); g.fillText(sp.name, w / 2, 172, w - 60);
+                const hnd = handleOf(sp.url);
+                if (live && hnd) { g.fillStyle = '#e8ccff'; g.font = font('500', 38); g.fillText(hnd, w / 2, 296, w - 60); }
+                if ('letterSpacing' in g) g.letterSpacing = '4px';
+                if (live) {
+                    g.fillStyle = '#d4a5ff'; if (g.roundRect) { g.beginPath(); g.roundRect(w / 2 - 150, 352, 300, 70, 8); g.fill(); } else g.fillRect(w / 2 - 150, 352, 300, 70);
+                    g.fillStyle = '#0a0a0a'; g.font = font('800', 34); g.fillText('FOLLOW  ›', w / 2, 389);
+                } else {
+                    g.strokeStyle = '#6d6578'; g.lineWidth = 3; g.strokeRect(w / 2 - 160, 352, 320, 70);
+                    g.fillStyle = '#8a7da0'; g.font = font('700', 30); g.fillText('COMING SOON', w / 2, 389);
+                }
+            }) }));
+            t.position.set(x, TILE_Y, -D / 2 + 0.08); socialRoom.add(t);
+            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(TILE_W + 0.1, TILE_H + 0.1, 0.03)), new THREE.LineBasicMaterial({ color: live ? PURPLE : 0x4a3d63, transparent: true, opacity: live ? 1 : 0.6 }));
+            edge.position.set(x, TILE_Y, -D / 2 + 0.09); socialRoom.add(edge);
+            t.userData = { kind: 'social', data: sp, glow: edge, label: live ? 'Follow us on ' + sp.name : sp.name + ' (coming soon)' };
+            roomClick.social.push(t);
+            socTiles.push(t);
+        });
+
+        // a small floating chat bubble with a heart over a glowing ring, low enough that it
+        // never hides the tiles (it's decoration; the tiles are what you click)
+        const BUBBLE = { x: 0, z: 0 };
+        const bubShape = new THREE.Shape();
+        bubShape.moveTo(-0.9, 0.55); bubShape.quadraticCurveTo(-0.9, 0.85, -0.6, 0.85); bubShape.lineTo(0.6, 0.85);
+        bubShape.quadraticCurveTo(0.9, 0.85, 0.9, 0.55); bubShape.lineTo(0.9, -0.25); bubShape.quadraticCurveTo(0.9, -0.55, 0.6, -0.55);
+        bubShape.lineTo(-0.15, -0.55); bubShape.lineTo(-0.55, -0.95); bubShape.lineTo(-0.5, -0.55); bubShape.lineTo(-0.6, -0.55);
+        bubShape.quadraticCurveTo(-0.9, -0.55, -0.9, -0.25); bubShape.closePath();
+        const bubGeo = new THREE.ExtrudeGeometry(bubShape, { depth: 0.2, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }); bubGeo.center();
+        const bubble = new THREE.Group(); bubble.position.set(BUBBLE.x, 0.8, BUBBLE.z); bubble.scale.setScalar(0.65); socialRoom.add(bubble);
+        bubble.add(new THREE.Mesh(bubGeo, new THREE.MeshStandardMaterial({ color: 0x5b3d8a, emissive: 0x2a1650, metalness: 0.5, roughness: 0.3 })));
+        const heart = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ transparent: true, map: tex(256, 256, (g, w) => {
+            const c = w / 2;
+            g.fillStyle = '#e8ccff';
+            g.beginPath(); g.moveTo(c, 196); g.bezierCurveTo(30, 120, 60, 30, c, 86); g.bezierCurveTo(196, 30, 226, 120, c, 196); g.fill();
+        }) }));
+        heart.position.set(0, 0.14, 0.18); bubble.add(heart);
+        const heartBack = heart.clone(); heartBack.position.z = -0.18; heartBack.rotation.y = Math.PI; bubble.add(heartBack);
+        const bubRing = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.035, 8, 80), new THREE.MeshBasicMaterial({ color: PURPLE }));
+        bubRing.rotation.x = Math.PI / 2; bubRing.position.set(BUBBLE.x, 0.04, BUBBLE.z); socialRoom.add(bubRing);
+        const bubLight = new THREE.PointLight(PURPLE, 1.6, 9, 0); bubLight.position.set(BUBBLE.x, 2.6, BUBBLE.z + 2.0); socialRoom.add(bubLight);
+
         // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
         // see the Welcome section backward on the glass, and through it the real
@@ -3146,6 +3239,13 @@ function flechaPortalRoom() {
                 // the questionnaire: open it in a new tab, or download the PDF
                 if (u.download) { const a = document.createElement('a'); a.href = u.href; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
                 else window.open(u.href, '_blank', 'noopener');
+            } else if (u.kind === 'social') {
+                // a live platform: a short note and a button that opens it in a new tab; otherwise "coming soon"
+                const sp = u.data, hnd = handleOf(sp.url);
+                showPanel('<div class="prp-kicker">Social Media</div><h4>' + esc(sp.name) + '</h4>' +
+                    (sp.url ? (hnd ? '<p class="prp-sub">' + esc(hnd) + '</p>' : '') + '<p>' + esc(sp.blurb || ('Follow Flecha Web Design on ' + sp.name + '.')) + '</p>' +
+                        '<div class="prp-actions"><a class="prp-btn" href="' + esc(sp.url) + '" target="_blank" rel="noopener noreferrer">Follow on ' + esc(sp.name) + ' ›</a></div>'
+                        : "<p>We're not on " + esc(sp.name) + ' yet. Check back soon.</p>'));
             } else if (u.kind === 'policy') {
                 // Email / Call buttons when the section gives our email or phone number
                 const sec = u.data, all = sec.text.join(' ');
@@ -3213,6 +3313,7 @@ function flechaPortalRoom() {
             if (current === 'portfolio') return z < TAPE_Z + 2.8;   // stay back from the caution tape and barricades
             if (current === 'privacy') return Math.hypot(x - SHIELD.x, z - SHIELD.z) < 1.8;   // walk around the shield
             if (current === 'access') return Math.hypot(x - EMBLEM.x, z - EMBLEM.z) < 1.8;    // and around the access symbol
+            if (current === 'social') return Math.hypot(x - BUBBLE.x, z - BUBBLE.z) < 1.3;    // and around the chat bubble
             if (current === 'consult') return Math.abs(x) < TABLE.w / 2 + 1.4 && Math.abs(z - TABLE.z) < TABLE.d / 2 + 0.6;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
@@ -3309,6 +3410,7 @@ function flechaPortalRoom() {
             if (current === 'portfolio') updateFolio(now / 1000);   // progress line + drawings (drawings are already finished for less motion)
             if (current === 'privacy' && !reduceMotion.matches) { shield.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; shield.position.y = 1.5 + Math.sin(now / 1000 * 1.1) * 0.1; }   // the shield floats and turns
             if (current === 'access' && !reduceMotion.matches) { emblem.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; emblem.position.y = 1.6 + Math.sin(now / 1000 * 1.1) * 0.1; }   // so does the access symbol
+            if (current === 'social' && !reduceMotion.matches) { bubble.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; bubble.position.y = 0.8 + Math.sin(now / 1000 * 1.1) * 0.08; }   // and the chat bubble
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
             renderer.render(scene, camera);
         }
@@ -3319,7 +3421,8 @@ function flechaPortalRoom() {
         // the right, Portfolio past the far wall, and Privacy Policy off Contact.
         // Click a room to go straight there. Edit the boxes, lines and descriptions here.
         const MAP_ROOMS = {
-            portfolio: { x: 270, y: 26, w: 120, h: 40, label: 'Portfolio', desc: 'Our portfolio, under construction for now', tag: 'UNDER CONSTRUCTION' },
+            portfolio: { x: 214, y: 26, w: 124, h: 40, label: 'Portfolio', desc: 'Our portfolio, under construction for now', tag: 'UNDER CONSTRUCTION' },
+            social:    { x: 362, y: 26, w: 124, h: 40, label: 'Social Media', desc: 'Follow us on X (more platforms coming soon)' },
             welcome:   { x: 250, y: 108, w: 160, h: 176, label: 'WELCOME', desc: 'The starting room, with doors to the main rooms', big: true },
             work:      { x: 52, y: 121, w: 140, h: 38, label: 'Our Work', desc: 'Websites we’ve built for businesses, schools and nonprofits' },
             process:   { x: 52, y: 183, w: 140, h: 38, label: 'How It Works', desc: 'Our 4 steps, from free consultation to launch' },
@@ -3331,7 +3434,7 @@ function flechaPortalRoom() {
         };
         // lines between rooms that share a door: [x1, y1, x2, y2, dashed]
         const MAP_LINKS = [
-            [330, 66, 330, 108], [192, 140, 250, 140], [192, 264, 250, 264], [122, 159, 122, 183], [122, 221, 122, 245],
+            [290, 66, 290, 108], [386, 66, 386, 108], [192, 140, 250, 140], [192, 264, 250, 264], [122, 159, 122, 183], [122, 221, 122, 245],
             [410, 140, 468, 140], [410, 264, 468, 264], [538, 159, 538, 245], [490, 283, 490, 314, true], [590, 283, 590, 314, true]
         ];
         const mapEl = room.querySelector('.prm'), mapSvg = mapEl.querySelector('.prm-svg'), mapDesc = mapEl.querySelector('.prm-desc');
