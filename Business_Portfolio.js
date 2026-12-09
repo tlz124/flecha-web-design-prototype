@@ -1577,11 +1577,15 @@ function flechaRel(r, s) {
 //     section on the side walls, using the exact text from the website's Privacy
 //     Policy window (so they always match), and a floating shield with a lock.
 //     Click a panel to read it, or email us from User Rights.
+//   Accessibility Statement (off the Contact room, across from Privacy Policy,
+//     like the second footer link): built the same way, from the website's
+//     Accessibility Statement window, with a floating universal-access symbol.
+//     Click a panel to read it, or email / call us from Feedback and Contact.
 //   Contact: the Contact Us section in 3D. Email and phone cards (click
 //     to email or call), a kiosk that opens the consultation form right in the
 //     room (it sends through the website's own form, so requests arrive the
-//     same way), the dot shimmer on the walls, a smaller "Privacy Policy" doorway
-//     on the left wall, and a "Welcome" doorway back.
+//     same way), the dot shimmer on the walls, smaller "Privacy Policy" (left wall)
+//     and "Accessibility" (right wall) doorways, and a "Welcome" doorway back.
 // Click a doorway or walk into it to change rooms (a quick fade between them).
 // Drag to look, click the floor or use W A S D / arrow keys to walk (hold Shift
 // to go faster), and the Exit button or Esc returns to the page right where the
@@ -1854,11 +1858,11 @@ function flechaPortalRoom() {
         scene.add(new THREE.LineSegments(plusGeo, new THREE.LineBasicMaterial({ color: PURPLE, transparent: true, opacity: 0.4 })));
 
         // the rooms share the walls, floor and ceiling; only one room's contents show at a time
-        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group(), privacyRoom = new THREE.Group();
-        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom, privacyRoom);
-        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom, privacy: privacyRoom };
-        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio', privacy: 'Privacy Policy' };
-        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [], privacy: [] };   // what can be clicked in each room
+        const welcomeRoom = new THREE.Group(), consultRoom = new THREE.Group(), processRoom = new THREE.Group(), workRoom = new THREE.Group(), priceRoom = new THREE.Group(), contactRoom = new THREE.Group(), folioRoom = new THREE.Group(), privacyRoom = new THREE.Group(), accessRoom = new THREE.Group();
+        scene.add(welcomeRoom, consultRoom, processRoom, workRoom, priceRoom, contactRoom, folioRoom, privacyRoom, accessRoom);
+        const ROOMS = { welcome: welcomeRoom, consult: consultRoom, process: processRoom, work: workRoom, pricing: priceRoom, contact: contactRoom, portfolio: folioRoom, privacy: privacyRoom, access: accessRoom };
+        const ROOM_NAMES = { welcome: 'Welcome', consult: 'Before Your Consultation', process: 'How It Works', work: 'Our Work', pricing: 'Pricing', contact: 'Contact', portfolio: 'Portfolio', privacy: 'Privacy Policy', access: 'Accessibility Statement' };
+        const roomClick = { welcome: [], consult: [], process: [], work: [], pricing: [], contact: [], portfolio: [], privacy: [], access: [] };   // what can be clicked in each room
         const exits = [];   // every doorway: which room it's in, where it is, and where it leads
         let current = 'welcome';
         const disposables = [];
@@ -2051,7 +2055,8 @@ function flechaPortalRoom() {
 
         // plain entrance walls (Welcome has the screen there instead)
         doorway(privacyRoom, 0, D / 2, Math.PI, '‹  CONTACT US', true, { kind: 'room', to: 'contact', label: 'Back to Contact Us' });
-        [consultRoom, processRoom, workRoom, priceRoom, folioRoom, privacyRoom].forEach(grp => {
+        doorway(accessRoom, 0, D / 2, Math.PI, '‹  CONTACT US', true, { kind: 'room', to: 'contact', label: 'Back to Contact Us' });
+        [consultRoom, processRoom, workRoom, priceRoom, folioRoom, privacyRoom, accessRoom].forEach(grp => {
             const wall = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.2), shellMat);
             wall.position.set(0, H / 2 - 0.1, D / 2); grp.add(wall);
         });
@@ -2066,6 +2071,8 @@ function flechaPortalRoom() {
         doorway(contactRoom, 0, D / 2, Math.PI, '‹  WELCOME', true, { kind: 'room', to: 'welcome', label: 'Back to Welcome' });
         // the Privacy Policy, like the footer link that comes after the Contact section: a smaller door on the left wall
         doorway(contactRoom, -W / 2, -3, Math.PI / 2, 'PRIVACY POLICY  ›', false, { kind: 'room', to: 'privacy', label: 'Go to the Privacy Policy', small: true });
+        // and the Accessibility Statement straight across, on the right wall (same quieter door)
+        doorway(contactRoom, W / 2, -3, -Math.PI / 2, 'ACCESSIBILITY  ›', false, { kind: 'room', to: 'access', label: 'Go to the Accessibility Statement', small: true });
 
         // the dot shimmer (like the website's Contact section): purple dots on the walls,
         // brightest toward the middle, with a soft light sweeping across every few seconds
@@ -2746,13 +2753,27 @@ function flechaPortalRoom() {
         // The text comes straight from the website's Privacy Policy window
         // (#privacyModal in index.html), so editing it there updates this room too.
         // The far wall has the title and intro; each section gets a panel on a side wall.
-        const policy = (function readPolicy() {
-            const box = document.querySelector('#privacyModal .modal-body-legal');
+        // Reads one of the website's legal windows into [{ title, text: [paragraphs] }].
+        // A line break inside a paragraph starts a new line here too.
+        function readLegal(id) {
+            const box = document.querySelector('#' + id + ' .modal-body-legal');
             const list = [];
             if (box) Array.from(box.children).forEach(el => {
                 if (/^H[23]$/.test(el.tagName)) list.push({ title: el.textContent.trim(), text: [] });
-                else if (el.tagName === 'P' && list.length) list[list.length - 1].text.push(el.textContent.replace(/\s+/g, ' ').trim());
+                else if (el.tagName === 'P' && list.length) {
+                    let line = '';
+                    const out = list[list.length - 1].text;
+                    el.childNodes.forEach(n => { if (n.nodeName === 'BR') { out.push(line.replace(/\s+/g, ' ').trim()); line = ''; } else line += n.textContent; });
+                    out.push(line.replace(/\s+/g, ' ').trim());
+                }
             });
+            list.forEach(sec => { sec.text = sec.text.filter(Boolean); });
+            // a title with no text of its own (like the Accessibility Statement's) takes the first section as its intro
+            if (list.length > 1 && !list[0].text.length) { list[0].text = list[1].text; list.splice(1, 1); }
+            return list;
+        }
+        const policy = (function readPolicy() {
+            const list = readLegal('privacyModal');
             if (list.length) return list;
             return [   // fallback if the window isn't on this page
                 { title: 'Privacy Policy', text: ['Your privacy is a priority. This policy explains what data we collect, why we need it, and how you can control it.'] },
@@ -2792,15 +2813,18 @@ function flechaPortalRoom() {
                 g.fillStyle = '#e8ccff'; g.font = font('800', 40); g.textBaseline = 'alphabetic';
                 g.fillText(sec.title.toUpperCase(), 40, 74, w - 80);
                 if ('letterSpacing' in g) g.letterSpacing = '0px';
-                const body = sec.text.join('  ');
-                let size = 56, lines;
-                for (; size >= 18; size -= 2) {
+                // each paragraph starts on a new line, with a small gap between paragraphs
+                let size = 56, lines, tall;
+                for (; size >= 16; size -= 2) {
                     g.font = font('400', size);
-                    lines = wrap(g, body, w - 80);
-                    if (100 + lines.length * size * 1.45 < h - 24 && lines.every(l => g.measureText(l).width <= w - 80)) break;
+                    lines = [];
+                    sec.text.forEach((t, k) => { if (k) lines.push(null); lines.push(...wrap(g, t, w - 80)); });
+                    tall = lines.reduce((a, l) => a + (l === null ? 0.45 : 1.45), 0) * size;
+                    if (100 + tall < h - 24 && lines.every(l => l === null || g.measureText(l).width <= w - 80)) break;
                 }
                 g.fillStyle = '#e0e0e0';
-                lines.forEach((l, i) => g.fillText(l, 40, 100 + size * 1.05 + i * size * 1.45, w - 80));
+                let y = 100 + size * 1.05;
+                lines.forEach(l => { if (l === null) { y += size * 0.45; return; } g.fillText(l, 40, y, w - 80); y += size * 1.45; });
             });
         }
         const PRIV_SPOTS = [[-1, 5.2], [-1, 0.6], [-1, -4.0], [1, 4.6], [1, -2.0]];   // [wall side, z] for up to 5 sections
@@ -2811,7 +2835,7 @@ function flechaPortalRoom() {
             pnl.position.set(side * (W / 2 - 0.07), 2.6, z); pnl.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; privacyRoom.add(pnl);
             const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.03, ph + 0.1, pw + 0.1)), new THREE.LineBasicMaterial({ color: PURPLE }));
             edge.position.set(side * (W / 2 - 0.08), 2.6, z); privacyRoom.add(edge);
-            pnl.userData = { kind: 'policy', data: sec, glow: edge, label: sec.title };
+            pnl.userData = { kind: 'policy', kicker: 'Privacy Policy', data: sec, glow: edge, label: sec.title };
             roomClick.privacy.push(pnl);
         });
 
@@ -2837,8 +2861,82 @@ function flechaPortalRoom() {
         const shieldLight = new THREE.PointLight(PURPLE, 1.6, 9, 0); shieldLight.position.set(SHIELD.x, 3.4, SHIELD.z + 2.5); privacyRoom.add(shieldLight);
         const shieldHit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.3, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
         shield.add(shieldHit);
-        shieldHit.userData = { kind: 'policy', data: privIntro, label: 'Your privacy is a priority' };
+        shieldHit.userData = { kind: 'policy', kicker: 'Privacy Policy', data: privIntro, mail: true, label: 'Your privacy is a priority' };
         roomClick.privacy.push(shieldHit);
+
+        // ---- Accessibility Statement ----
+        // Built like the Privacy Policy room. The text comes straight from the website's
+        // Accessibility Statement window (#accessibilityModal in index.html), so editing
+        // it there updates this room too. The far wall has the title and Our Commitment;
+        // the other sections get panels on the side walls.
+        const access = (function () {
+            const list = readLegal('accessibilityModal');
+            if (list.length) return list;
+            return [   // fallback if the window isn't on this page
+                { title: 'Accessibility Statement for Flecha Web Design', text: ['At Flecha Web Design, we are committed to ensuring digital accessibility for everyone, including people with disabilities.'] },
+                { title: 'Feedback and Contact', text: ['We welcome your feedback on the accessibility of Flecha Web Design.', 'Email: ' + EMAIL, 'Phone: ' + PHONE] }
+            ];
+        })();
+        const accIntro = access[0], accSections = access.slice(1);
+
+        const accBack = new THREE.Mesh(new THREE.PlaneGeometry(W, H), plusWall(2000, 600, [0.08, 0.04, 0.92, 0.46]));
+        accBack.position.set(0, H / 2, -D / 2 + 0.03); accessRoom.add(accBack);
+        [-1, 1].forEach(sd => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(D, H), welcomeSide);
+            m.position.set(sd * (W / 2 - 0.03), H / 2, 0); m.rotation.y = -sd * Math.PI / 2; accessRoom.add(m);
+        });
+        // "Accessibility Statement for Flecha Web Design": the big title, then "for Flecha Web Design" smaller
+        const accName = accIntro.title.split(/\s+for\s+/i);
+        const accTitle = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.8), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2100, 420, (g, w) => {
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            if ('letterSpacing' in g) g.letterSpacing = '12px';
+            g.fillStyle = '#fff'; g.font = font('900', 104); g.fillText(accName[0].toUpperCase(), w / 2, 70, w - 60);
+            if (accName[1]) { if ('letterSpacing' in g) g.letterSpacing = '8px'; g.fillStyle = '#d4a5ff'; g.font = font('700', 38); g.fillText(('for ' + accName.slice(1).join(' for ')).toUpperCase(), w / 2, 146, w - 60); }
+            const lg = g.createLinearGradient(w / 2 - 140, 0, w / 2 + 140, 0); lg.addColorStop(0, 'rgba(212,165,255,0)'); lg.addColorStop(0.5, '#d4a5ff'); lg.addColorStop(1, 'rgba(212,165,255,0)');
+            g.fillStyle = lg; g.fillRect(w / 2 - 140, 186, 280, 6);
+            if ('letterSpacing' in g) g.letterSpacing = '0px';
+            g.fillStyle = 'rgba(224,224,224,.9)'; g.font = font('400', 40);
+            wrap(g, accIntro.text.join(' '), w - 220).slice(0, 3).forEach((l, i) => g.fillText(l, w / 2, 250 + i * 56, w - 60));
+        }) }));
+        accTitle.position.set(0, 4.4, -D / 2 + 0.06); accessRoom.add(accTitle);
+
+        // [wall side, z] for up to 5 sections; long sections get a bigger panel
+        const ACC_SPOTS = [[-1, 4.8], [-1, -2.2], [1, 4.8], [1, -1.2], [1, -6.4]];
+        accSections.slice(0, ACC_SPOTS.length).forEach((sec, k) => {
+            const [side, z] = ACC_SPOTS[k], len = sec.text.join(' ').length;
+            const pw = len > 250 ? 5.6 : side > 0 ? 4.6 : 4.0, ph = len > 250 ? 3.6 : side > 0 ? 3.3 : 2.7;
+            const pnl = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ fog: false, map: policyPanel(sec, pw, ph) }));
+            pnl.position.set(side * (W / 2 - 0.07), 2.6, z); pnl.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2; accessRoom.add(pnl);
+            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.03, ph + 0.1, pw + 0.1)), new THREE.LineBasicMaterial({ color: PURPLE }));
+            edge.position.set(side * (W / 2 - 0.08), 2.6, z); accessRoom.add(edge);
+            pnl.userData = { kind: 'policy', kicker: 'Accessibility Statement', data: sec, glow: edge, label: sec.title };
+            roomClick.access.push(pnl);
+        });
+
+        // a floating universal-access symbol (a person inside a circle), over a glowing ring
+        const EMBLEM = { x: 0, z: -5 };
+        const emblem = new THREE.Group(); emblem.position.set(EMBLEM.x, 1.6, EMBLEM.z); accessRoom.add(emblem);
+        emblem.add(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.16, 64).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5b3d8a, emissive: 0x2a1650, metalness: 0.5, roughness: 0.3 })));
+        emblem.add(new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.06, 12, 80), new THREE.MeshStandardMaterial({ color: 0xd4a5ff, emissive: 0x6a4a9a, metalness: 0.4, roughness: 0.3 })));
+        const figure = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ transparent: true, map: tex(256, 256, (g, w) => {
+            const c = w / 2;
+            g.strokeStyle = '#e8ccff'; g.fillStyle = '#e8ccff'; g.lineCap = 'round'; g.lineJoin = 'round';
+            g.lineWidth = 6; g.beginPath(); g.arc(c, c, 84, 0, Math.PI * 2); g.stroke();                       // inner circle
+            g.beginPath(); g.arc(c, c - 50, 13, 0, Math.PI * 2); g.fill();                                     // head
+            g.lineWidth = 13;
+            g.beginPath(); g.moveTo(c - 52, c - 24); g.quadraticCurveTo(c, c - 12, c + 52, c - 24); g.stroke(); // arms out
+            g.beginPath(); g.moveTo(c, c - 18); g.lineTo(c, c + 14); g.stroke();                               // body
+            g.beginPath(); g.moveTo(c - 26, c + 58); g.lineTo(c, c + 14); g.lineTo(c + 26, c + 58); g.stroke(); // legs
+        }) }));
+        figure.position.z = 0.09; emblem.add(figure);
+        const figureBack = figure.clone(); figureBack.position.z = -0.09; figureBack.rotation.y = Math.PI; emblem.add(figureBack);
+        const emblemRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.035, 8, 80), new THREE.MeshBasicMaterial({ color: PURPLE }));
+        emblemRing.rotation.x = Math.PI / 2; emblemRing.position.set(EMBLEM.x, 0.04, EMBLEM.z); accessRoom.add(emblemRing);
+        const emblemLight = new THREE.PointLight(PURPLE, 1.6, 9, 0); emblemLight.position.set(EMBLEM.x, 3.4, EMBLEM.z + 2.5); accessRoom.add(emblemLight);
+        const emblemHit = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
+        emblem.add(emblemHit);
+        emblemHit.userData = { kind: 'policy', kicker: 'Accessibility Statement', data: { title: 'Our Commitment', text: accIntro.text }, label: 'Our commitment to accessibility' };
+        roomClick.access.push(emblemHit);
 
         // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
@@ -3049,9 +3147,13 @@ function flechaPortalRoom() {
                 if (u.download) { const a = document.createElement('a'); a.href = u.href; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
                 else window.open(u.href, '_blank', 'noopener');
             } else if (u.kind === 'policy') {
-                const sec = u.data, mail = /user rights/i.test(sec.title) || sec === privIntro;
-                showPanel('<div class="prp-kicker">Privacy Policy</div><h4>' + esc(sec.title) + '</h4>' + sec.text.map(t => '<p>' + esc(t) + '</p>').join('') +
-                    (mail ? '<div class="prp-actions"><a class="prp-btn" href="mailto:' + esc(EMAIL) + '">Email us</a></div>' : ''));
+                // Email / Call buttons when the section gives our email or phone number
+                const sec = u.data, all = sec.text.join(' ');
+                const mail = u.mail || all.includes(EMAIL), call = all.includes(PHONE);
+                showPanel('<div class="prp-kicker">' + esc(u.kicker || '') + '</div><h4>' + esc(sec.title) + '</h4>' +
+                    sec.text.map(t => '<p>' + esc(t).replace(/^([^:]{2,40}):/, '<b>$1:</b>') + '</p>').join('') +
+                    (mail || call ? '<div class="prp-actions">' + (mail ? '<a class="prp-btn" href="mailto:' + esc(EMAIL) + '">Email us</a>' : '') +
+                        (call ? '<a class="prp-btn" href="' + PHONE_HREF + '">Call us</a>' : '') + '</div>' : ''));
             } else if (u.kind === 'folio') {
                 showPanel('<div class="prp-kicker">Portfolio · Under construction</div><h4>Coming soon</h4>' +
                     "<p>We're putting together our client projects. Check back soon to see real websites we've built.</p>" +
@@ -3110,6 +3212,7 @@ function flechaPortalRoom() {
             if (current === 'process') return Math.abs(x) > HALL - 0.6;
             if (current === 'portfolio') return z < TAPE_Z + 2.8;   // stay back from the caution tape and barricades
             if (current === 'privacy') return Math.hypot(x - SHIELD.x, z - SHIELD.z) < 1.8;   // walk around the shield
+            if (current === 'access') return Math.hypot(x - EMBLEM.x, z - EMBLEM.z) < 1.8;    // and around the access symbol
             if (current === 'consult') return Math.abs(x) < TABLE.w / 2 + 1.4 && Math.abs(z - TABLE.z) < TABLE.d / 2 + 0.6;
             if (current !== 'pricing') return false;
             if (Math.abs(x) < STAGE.w / 2 + 0.5 && Math.abs(z - STAGE.z) < STAGE.d / 2 + 0.5) return true;
@@ -3205,6 +3308,7 @@ function flechaPortalRoom() {
             if (current === 'process') updateHall(now);
             if (current === 'portfolio') updateFolio(now / 1000);   // progress line + drawings (drawings are already finished for less motion)
             if (current === 'privacy' && !reduceMotion.matches) { shield.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; shield.position.y = 1.5 + Math.sin(now / 1000 * 1.1) * 0.1; }   // the shield floats and turns
+            if (current === 'access' && !reduceMotion.matches) { emblem.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; emblem.position.y = 1.6 + Math.sin(now / 1000 * 1.1) * 0.1; }   // so does the access symbol
             if (marker.material.opacity > 0) { const p = 1 + Math.sin(t * 6) * 0.1; marker.scale.set(p, p, p); }
             renderer.render(scene, camera);
         }
@@ -3222,12 +3326,13 @@ function flechaPortalRoom() {
             consult:   { x: 52, y: 245, w: 140, h: 38, label: 'Consultation', desc: 'Before Your Consultation: the questionnaire to fill out before we meet' },
             pricing:   { x: 468, y: 121, w: 140, h: 38, label: 'Pricing', desc: 'Pay once or monthly plans for every kind of site' },
             contact:   { x: 468, y: 245, w: 140, h: 38, label: 'Contact Us', desc: 'Email, phone, and booking a consultation' },
-            privacy:   { x: 488, y: 314, w: 100, h: 30, label: 'Privacy Policy', desc: 'What data we collect and how you can control it', small: true }
+            privacy:   { x: 444, y: 314, w: 92, h: 30, label: 'Privacy Policy', desc: 'What data we collect and how you can control it', small: true },
+            access:    { x: 544, y: 314, w: 92, h: 30, label: 'Accessibility', desc: 'How we make our websites usable for everyone', small: true }
         };
         // lines between rooms that share a door: [x1, y1, x2, y2, dashed]
         const MAP_LINKS = [
             [330, 66, 330, 108], [192, 140, 250, 140], [192, 264, 250, 264], [122, 159, 122, 183], [122, 221, 122, 245],
-            [410, 140, 468, 140], [410, 264, 468, 264], [538, 159, 538, 245], [538, 283, 538, 314, true]
+            [410, 140, 468, 140], [410, 264, 468, 264], [538, 159, 538, 245], [490, 283, 490, 314, true], [590, 283, 590, 314, true]
         ];
         const mapEl = room.querySelector('.prm'), mapSvg = mapEl.querySelector('.prm-svg'), mapDesc = mapEl.querySelector('.prm-desc');
         const mapBtn = room.querySelector('.portal-room-mapbtn');
@@ -3264,9 +3369,10 @@ function flechaPortalRoom() {
             hidePanel(); if (hover) setHover(null);
             for (const k in mapGroups) mapGroups[k].classList.toggle('is-here', k === current);
             const r = MAP_ROOMS[current];
-            // the dot sits just outside a small room's box (so it never covers the name);
-            // inside the big Welcome box it shows roughly where you stand
+            // the dot sits just outside a room's box (so it never covers the name): beside the
+            // side rooms, under the two small rooms; inside the big Welcome box it shows roughly where you stand
             let px = r.x < 200 ? r.x - 18 : r.x + r.w + 18, py = r.y + r.h / 2;
+            if (r.small) { px = r.x + r.w / 2; py = r.y + r.h + 20; }
             if (r.big) { px = r.x + r.w / 2 + (me.x / W) * (r.w - 30); py = r.y + r.h / 2 + 18 + (me.z / D) * (r.h - 70); }
             you.setAttribute('transform', 'translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')');
             youArrow.setAttribute('transform', 'rotate(' + (-me.yaw * 180 / Math.PI).toFixed(1) + ')');
