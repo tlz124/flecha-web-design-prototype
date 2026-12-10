@@ -5411,6 +5411,66 @@ section::before {
 
     .prm-close:hover { color: var(--text-white); }
 
+    /* the Pricing Tower's floor buttons (left edge, only inside the tower;
+       the left side keeps them clear of the info panel, which opens on the right) */
+    .portal-room-floors {
+        position: absolute;
+        left: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        z-index: 3;
+    }
+
+    .portal-room-floors[hidden] { display: none; }
+
+    .portal-room-floors button {
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        min-width: 58px;
+        padding: 0.5rem 0.6rem;
+        color: var(--purple-light);
+        background: rgba(10, 10, 10, 0.75);
+        border: 1px solid rgba(212, 165, 255, 0.45);
+        border-radius: 4px;
+        cursor: pointer;
+    }
+
+    .portal-room-floors button:hover { background: rgba(212, 165, 255, 0.15); }
+    .portal-room-floors button.is-on { background: var(--purple-accent); color: var(--black); border-color: var(--purple-accent); }
+    .portal-room-floors button:focus-visible { outline: 2px solid var(--text-white); outline-offset: 2px; }
+
+    /* the floor shown during the elevator ride */
+    .portal-room-floorfade {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        color: var(--purple-accent);
+        font-size: 1.6rem;
+        font-weight: 900;
+        letter-spacing: 6px;
+        white-space: nowrap;
+    }
+
+    /* the Pricing Tower on the map: stacked 3D floors */
+    .prm-slab-front { fill: #1a1426; stroke: #6b5a8a; stroke-width: 1.2; transition: fill 0.15s ease; }
+    .prm-slab-side { fill: #120e1c; stroke: #6b5a8a; stroke-width: 1.2; }
+    .prm-slab-top { fill: #2a1f45; stroke: #8a72b8; stroke-width: 1.2; transition: fill 0.15s ease; }
+    .prm-room:hover .prm-slab-front,
+    .prm-room:focus-visible .prm-slab-front { fill: #2a1f3d; stroke: var(--purple-accent); }
+    .prm-room:hover .prm-slab-top,
+    .prm-room:focus-visible .prm-slab-top { fill: #4a3478; }
+    .prm-room.is-here .prm-slab-front { fill: #3a2860; stroke: var(--purple-light); stroke-width: 2; }
+    .prm-room.is-here .prm-slab-top { fill: #5a4090; }
+    .prm-label--slab { font-size: 11px; font-weight: 600; }
+    .prm-shaft { stroke: var(--purple-accent); stroke-width: 2; stroke-dasharray: 3 3; opacity: 0.6; }
+    .prm-tower { fill: var(--purple-accent); font-size: 11px; font-weight: 700; letter-spacing: 2px; text-anchor: middle; }
+
     .portal-room-note {
         position: absolute;
         left: 50%;
