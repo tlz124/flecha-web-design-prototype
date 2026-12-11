@@ -1575,7 +1575,7 @@ function flechaRel(r, s) {
 //       for Non-E-Commerce / E-Commerce, the tier's gem, a Contact Us door, and
 //       the elevator back to the Lobby.
 //     Levels 2 and 3: labeled for now (name and starting prices), with the elevator.
-//     Floor buttons (L3 / L2 / L1 / Lobby) sit at the left edge of the screen
+//     Floor buttons (L3 / L2 / L1 / Lobby) sit at the lower left of the screen
 //     while you're in the tower; changing levels plays a short elevator fade.
 //   Social Media (far wall of Welcome, right side, across from Portfolio): one
 //     tile per platform on the far wall. X is live (its link comes from the
@@ -2968,10 +2968,10 @@ function flechaPortalRoom() {
         const bubLight = new THREE.PointLight(PURPLE, 1.6, 9, 0); bubLight.position.set(BUBBLE.x, 2.6, BUBBLE.z + 2.0); socialRoom.add(bubLight);
 
         // ---- Pricing Tower ----
-        // The Lobby (the "pricing" room) has an elevator door per level. Level 1 is
-        // fully built; Levels 2 and 3 are labeled for now. Prices come from PRICING
-        // above; Level 1's "where your money goes" rows come from the website's flip
-        // cards (the backs of the first Investment cards), so they always match.
+        // The Lobby (the "pricing" room) has an elevator door per level. Levels 1 and 2
+        // are fully built (by buildLevel below); Level 3 is labeled for now. Prices come
+        // from PRICING above; each level's "where your money goes" rows come from the
+        // backs of the website's Investment flip cards, so they always match.
         const LEVELS = [
             { key: 'price1', n: 1, name: 'Essential', i: 0 },
             { key: 'price2', n: 2, name: 'Essential Plus', i: 1 },
@@ -2991,9 +2991,11 @@ function flechaPortalRoom() {
             const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(400, 450, (g, w) => {
                 g.textAlign = 'center'; g.textBaseline = 'middle';
                 g.shadowColor = 'rgba(212,165,255,.8)'; g.shadowBlur = 30;
-                g.fillStyle = '#d4a5ff'; g.font = font('900', 320); g.fillText(String(n), w / 2, 200);
-                g.shadowBlur = 0; if ('letterSpacing' in g) g.letterSpacing = '14px';
-                g.fillStyle = '#e8ccff'; g.font = font('800', 54); g.fillText('LEVEL', w / 2, 400);
+                g.fillStyle = '#e8ccff'; g.font = font('800', 54);
+                if ('letterSpacing' in g) g.letterSpacing = '14px';
+                g.shadowBlur = 0; g.fillText('LEVEL', w / 2, 52);
+                if ('letterSpacing' in g) g.letterSpacing = '0px';
+                g.shadowBlur = 30; g.fillStyle = '#d4a5ff'; g.font = font('900', 320); g.fillText(String(n), w / 2, 262);
             }) }));
             m.position.set(-W / 2 + 0.07, 3.1, -3); m.rotation.y = Math.PI / 2; grp.add(m);
         }
@@ -3045,8 +3047,8 @@ function flechaPortalRoom() {
             towerWalls(grp, [0.08, 0.02, 0.92, 0.2]);
             levelNumber(grp, L.n);
         });
-        // Levels 2 and 3: labeled for now
-        LEVELS.slice(1).forEach(L => {
+        // Level 3: labeled for now
+        LEVELS.slice(2).forEach(L => {
             const o = PRICING.non.once[L.i], m = PRICING.non.monthly[L.i];
             const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.6), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2000, 400, (g, w) => {
                 g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -3054,17 +3056,18 @@ function flechaPortalRoom() {
                 g.fillStyle = '#fff'; g.font = font('900', 104); g.fillText('LEVEL ' + L.n + ' · ' + L.name.toUpperCase(), w / 2, 90, w - 60);
                 if ('letterSpacing' in g) g.letterSpacing = '0px';
                 g.fillStyle = '#e8ccff'; g.font = font('600', 52); g.fillText(o.price + ' one time, or ' + fromPrice(m) + ' monthly', w / 2, 210, w - 60);
-                g.fillStyle = '#a0a0a0'; g.font = font('400', 40); g.fillText('This level is being set up. Use the elevator to visit Level 1.', w / 2, 300, w - 60);
+                g.fillStyle = '#a0a0a0'; g.font = font('400', 40); g.fillText('This level is being set up. Use the elevator to visit Levels 1 and 2.', w / 2, 300, w - 60);
             }) }));
             sign.position.set(0, 3.6, -D / 2 + 0.06); ROOMS[L.key].add(sign);
         });
 
-        // -- Level 1: Essential, fully built --
-        let l1Type = 'non', l1Flip = false;
-        const L1 = { once: () => PRICING[l1Type].once[0], monthly: () => PRICING[l1Type].monthly[0] };
-        // "where your money goes" rows from the back of the website's first flip card
-        function readBreakdown(gridId) {
-            const card = document.querySelector('#' + gridId + ' .pricing-card');
+        // -- Built levels (1 and 2): the same layout on each floor --
+        // Non-E-Commerce / E-Commerce is shared by every floor, so a visitor who picks
+        // E-Commerce on one level sees E-Commerce prices on the others too.
+        let towerType = 'non';
+        // "where your money goes" rows from the back of the website's flip card for tier i
+        function readBreakdown(gridId, i) {
+            const card = document.querySelectorAll('#' + gridId + ' > .pricing-card')[i];
             if (!card) return null;
             const rows = Array.from(card.querySelectorAll('.pcf-back .pcf-rows li')).map(li => {
                 const sp = li.querySelector('span'), sm = li.querySelector('small'), b = li.querySelector('b');
@@ -3073,135 +3076,147 @@ function flechaPortalRoom() {
             const tot = card.querySelector('.pcf-back .pcf-total b');
             return rows.length ? { rows: rows, total: tot ? tot.textContent.trim() : '' } : null;
         }
-        const monthlyTerms = (gridId) => { const t = document.querySelector('#' + gridId + ' .pricing-card .pricing-monthly-terms'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
-        const L1_BREAK = { non: readBreakdown('nonEcomPricing'), ecom: readBreakdown('ecomPricing') };
-        const L1_TERMS = { non: monthlyTerms('nonEcomMonthly'), ecom: monthlyTerms('ecomMonthly') };
-
-        const l1Title = liveTex(2000, 240);
-        const l1TitleMesh = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 1.5), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: l1Title.tex }));
-        l1TitleMesh.position.set(0, 5.25, -D / 2 + 0.06); price1Room.add(l1TitleMesh);
-        const l1Switch = liveTex(1000, 120);
-        const l1SwitchMesh = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.6), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: l1Switch.tex }));
-        l1SwitchMesh.position.set(0, 4.2, -D / 2 + 0.07); price1Room.add(l1SwitchMesh);
-        l1SwitchMesh.userData = { kind: 'l1type', label: 'Switch between Non-E-Commerce and E-Commerce' };
-        roomClick.price1.push(l1SwitchMesh);
-
-        const CARD_W = 5.6, CARD_H = 3.4, CARD_Y = 2.0;
-        function l1Card(x, label) {
-            const lt = liveTex(1120, 680);
-            const m = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W, CARD_H), new THREE.MeshBasicMaterial({ fog: false, map: lt.tex }));
-            m.position.set(x, CARD_Y, -D / 2 + 0.08); price1Room.add(m);
-            const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CARD_W + 0.1, CARD_H + 0.1, 0.03)), new THREE.LineBasicMaterial({ color: PURPLE }));
-            edge.position.set(x, CARD_Y, -D / 2 + 0.09); price1Room.add(edge);
-            m.userData = { glow: edge, label: label };
-            roomClick.price1.push(m);
-            return { mesh: m, paint: lt.paint };
-        }
-        const onceCard = l1Card(-4.4, 'Flip the card to see where your money goes');
-        onceCard.mesh.userData.kind = 'l1once';
-        const monthCard = l1Card(4.4, 'See the monthly plan');
-        monthCard.mesh.userData.kind = 'l1month';
-
+        const monthlyTerms = (gridId, i) => { const t = document.querySelectorAll('#' + gridId + ' > .pricing-card .pricing-monthly-terms')[i]; return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
         function cardFrame(g, w, h, head, corner) {
             g.fillStyle = '#16131c'; g.fillRect(0, 0, w, h);
             g.fillStyle = '#d4a5ff'; g.fillRect(0, 0, w, 8);
             g.textBaseline = 'alphabetic';
             if ('letterSpacing' in g) g.letterSpacing = '6px';
-            g.textAlign = 'left'; g.fillStyle = '#d4a5ff'; g.font = font('800', 40); g.fillText(head, 50, 76);
+            g.textAlign = 'left'; g.fillStyle = '#d4a5ff'; g.font = font('800', 40); g.fillText(head, 50, 76, w - 420);
             if ('letterSpacing' in g) g.letterSpacing = '2px';
             g.textAlign = 'right'; g.fillStyle = '#8a7da0'; g.font = font('700', 28); g.fillText(corner, w - 50, 74);
             if ('letterSpacing' in g) g.letterSpacing = '0px';
         }
-        function paintOnce() {
-            const t = L1.once(), br = L1_BREAK[l1Type];
-            onceCard.paint((g, w, h) => {
-                if (!l1Flip || !br) {
-                    cardFrame(g, w, h, 'PAY ONCE', br ? '⟲  CLICK TO FLIP' : '');
-                    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 54); g.fillText(t.name.toUpperCase(), 50, 160, w - 100);
-                    g.font = font('900', 120); g.fillText(t.price, 50, 285);
-                    g.fillStyle = '#a0a0a0'; g.font = font('400', 34); g.fillText(t.sub, 50, 335);
-                    g.fillStyle = '#e0e0e0'; g.font = font('400', 36);
-                    t.feats.forEach((f, k) => g.fillText('✓  ' + f, 50, 405 + k * 48, w - 100));
-                    if (br) { g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.font = font('700', 32); g.fillText('Where your ' + t.price + ' goes  ›', w - 50, h - 34); }
-                } else {
-                    cardFrame(g, w, h, ('Where your ' + t.price + ' goes').toUpperCase(), '⟲  FLIP BACK');
-                    const n = br.rows.length, step = n > 5 ? 74 : 84;
-                    br.rows.forEach((r, k) => {
-                        const y = 150 + k * step;
-                        g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('600', 36); g.fillText(r.name, 50, y, w - 330);
-                        g.fillStyle = '#a0a0a0'; g.font = font('400', 26); g.fillText(r.sub, 50, y + 32, w - 330);
-                        g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = font('800', 38); g.fillText(r.price, w - 50, y + 6, 260);
-                    });
-                    g.strokeStyle = '#d4a5ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(50, h - 92); g.lineTo(w - 50, h - 92); g.stroke();
-                    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 44); g.fillText('Total', 50, h - 38);
-                    g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.fillText(br.total || t.price, w - 50, h - 38);
-                }
-            });
-        }
-        function paintMonthly() {
-            const t = L1.monthly();
-            monthCard.paint((g, w, h) => {
-                cardFrame(g, w, h, 'MONTHLY', 'WEBSITE AS A SERVICE');
-                g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 54); g.fillText(t.name.toUpperCase(), 50, 160, w - 100);
-                g.font = font('900', 120); g.fillText(t.price, 50, 285, w - 100);
-                g.fillStyle = '#e8ccff'; g.font = font('600', 34); g.fillText(t.sub, 50, 335, w - 100);
-                g.fillStyle = '#e8ccff'; g.font = font('400', 34);
-                t.feats.forEach((f, k) => g.fillText('✓  ' + f, 50, 400 + k * 44, w - 100));
-                g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.font = font('700', 32); g.fillText('Details  ›', w - 50, h - 34);
-            });
-        }
-        function paintLevel1() {
-            const ecom = l1Type === 'ecom';
-            l1Title.paint((g, w) => {
-                g.textAlign = 'center'; g.textBaseline = 'middle';
-                if ('letterSpacing' in g) g.letterSpacing = '12px';
-                g.fillStyle = '#fff'; g.font = font('900', 100); g.fillText('LEVEL 1 · ' + L1.once().name.toUpperCase(), w / 2, 90, w - 60);
-                if ('letterSpacing' in g) g.letterSpacing = '0px';
-                g.fillStyle = 'rgba(224,224,224,.9)'; g.font = font('400', 42);
-                g.fillText(ecom ? 'An online store: pay once, or pay monthly with hosting included' : 'Pay once, or pay monthly with hosting included', w / 2, 190, w - 60);
-            });
-            l1Switch.paint((g, w, h) => {
-                g.fillStyle = 'rgba(13,11,17,.95)'; g.fillRect(0, 0, w, h);
-                g.strokeStyle = '#d4a5ff'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
-                ['non', 'ecom'].forEach((k, j) => {
-                    const on = k === l1Type, x0 = 12 + j * (w / 2 - 6), bw = w / 2 - 18;
-                    g.fillStyle = on ? '#d4a5ff' : 'rgba(212,165,255,.08)'; g.fillRect(x0, 12, bw, h - 24);
-                    g.fillStyle = on ? '#0d0b11' : '#d4a5ff'; g.font = font('900', 46); g.textAlign = 'center'; g.textBaseline = 'middle';
-                    g.fillText(PRICING[k].title.toUpperCase(), x0 + bw / 2, h / 2 + 2, bw - 20);
-                });
-            });
-            paintOnce(); paintMonthly();
-        }
-        paintLevel1();
-        // flipping the Pay Once card: it turns edge-on, swaps sides, and turns back
-        let flipAt = -1;
-        function flipOnce() {
-            if (!L1_BREAK[l1Type]) return;
-            if (reduceMotion.matches) { l1Flip = !l1Flip; paintOnce(); return; }
-            if (flipAt < 0) flipAt = performance.now();
-        }
-        function updateFlip(now) {
-            if (flipAt < 0) return;
-            const k = Math.min(1, (now - flipAt) / 500);
-            if (k >= 0.5 && onceCard.mesh.userData.swapped !== true) { l1Flip = !l1Flip; paintOnce(); onceCard.mesh.userData.swapped = true; }
-            onceCard.mesh.scale.x = Math.max(0.02, Math.abs(Math.cos(k * Math.PI)));
-            if (k >= 1) { flipAt = -1; onceCard.mesh.scale.x = 1; onceCard.mesh.userData.swapped = false; }
-        }
+        const CARD_W = 5.6, CARD_H = 3.4, CARD_Y = 2.0, LEVEL_GEM = { x: 0, z: -4.5 };
+        const BUILT = {};   // level key -> that level's parts and state
+        function buildLevel(L) {
+            const grp = ROOMS[L.key], clicks = roomClick[L.key];
+            const lv = { L: L, flip: false, flipAt: -1 };
+            lv.once = () => PRICING[towerType].once[L.i];
+            lv.monthly = () => PRICING[towerType].monthly[L.i];
+            lv.breaks = { non: readBreakdown('nonEcomPricing', L.i), ecom: readBreakdown('ecomPricing', L.i) };
+            lv.terms = { non: monthlyTerms('nonEcomMonthly', L.i), ecom: monthlyTerms('ecomMonthly', L.i) };
 
-        // the Essential gem on its pedestal
-        const L1_GEM = { x: 0, z: -4.5 };
-        const l1Base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.75, 0.8, 32), new THREE.MeshStandardMaterial({ color: 0x17131f, roughness: 0.5, metalness: 0.4 }));
-        l1Base.position.set(L1_GEM.x, 0.4, L1_GEM.z); price1Room.add(l1Base);
-        const l1Ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.03, 8, 48), new THREE.MeshBasicMaterial({ color: PURPLE }));
-        l1Ring.rotation.x = Math.PI / 2; l1Ring.position.set(L1_GEM.x, 0.81, L1_GEM.z); price1Room.add(l1Ring);
-        const l1Gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshStandardMaterial({ color: PURPLE, emissive: PURPLE, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.2, flatShading: true }));
-        l1Gem.position.set(L1_GEM.x, 1.5, L1_GEM.z); l1Gem.userData = { baseY: 1.5, kind: 'l1gem', label: 'Level 1 at a glance' };
-        price1Room.add(l1Gem); gems.push(l1Gem);
-        l1Base.userData = l1Gem.userData;
-        roomClick.price1.push(l1Gem, l1Base);
-        const l1Light = new THREE.PointLight(PURPLE, 1.3, 12, 0); l1Light.position.set(0, 4.4, -5.5); price1Room.add(l1Light);
-        // and a way to book a consultation from this level
-        doorway(price1Room, W / 2, -3, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact Us' });
+            const title = liveTex(2000, 240);
+            const titleMesh = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 1.5), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: title.tex }));
+            titleMesh.position.set(0, 5.25, -D / 2 + 0.06); grp.add(titleMesh);
+            const sw = liveTex(1000, 120);
+            const swMesh = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.6), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: sw.tex }));
+            swMesh.position.set(0, 4.2, -D / 2 + 0.07); grp.add(swMesh);
+            swMesh.userData = { kind: 'ltype', lvl: L.key, label: 'Switch between Non-E-Commerce and E-Commerce' };
+            clicks.push(swMesh);
+
+            function card(x, kind, label) {
+                const lt = liveTex(1120, 680);
+                const m = new THREE.Mesh(new THREE.PlaneGeometry(CARD_W, CARD_H), new THREE.MeshBasicMaterial({ fog: false, map: lt.tex }));
+                m.position.set(x, CARD_Y, -D / 2 + 0.08); grp.add(m);
+                const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(CARD_W + 0.1, CARD_H + 0.1, 0.03)), new THREE.LineBasicMaterial({ color: PURPLE }));
+                edge.position.set(x, CARD_Y, -D / 2 + 0.09); grp.add(edge);
+                m.userData = { kind: kind, lvl: L.key, glow: edge, label: label };
+                clicks.push(m);
+                return { mesh: m, paint: lt.paint };
+            }
+            lv.onceCard = card(-4.4, 'lonce', 'Flip the card to see where your money goes');
+            lv.monthCard = card(4.4, 'lmonth', 'See the monthly plan');
+
+            lv.paintOnce = () => {
+                const t = lv.once(), br = lv.breaks[towerType];
+                lv.onceCard.paint((g, w, h) => {
+                    if (!lv.flip || !br) {
+                        cardFrame(g, w, h, 'PAY ONCE', br ? '⟲  CLICK TO FLIP' : '');
+                        g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 54); g.fillText(t.name.toUpperCase(), 50, 160, w - 100);
+                        g.font = font('900', 120); g.fillText(t.price, 50, 285);
+                        g.fillStyle = '#a0a0a0'; g.font = font('400', 34); g.fillText(t.sub, 50, 335);
+                        g.fillStyle = '#e0e0e0'; g.font = font('400', 36);
+                        t.feats.forEach((f, k) => g.fillText('✓  ' + f, 50, 405 + k * 48, w - 100));
+                        if (br) { g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.font = font('700', 32); g.fillText('Where your ' + t.price + ' goes  ›', w - 50, h - 34); }
+                    } else {
+                        cardFrame(g, w, h, ('Where your ' + t.price + ' goes').toUpperCase(), '⟲  FLIP BACK');
+                        const n = br.rows.length, step = n > 5 ? 74 : 84;
+                        br.rows.forEach((r, k) => {
+                            const y = 150 + k * step;
+                            g.textAlign = 'left'; g.fillStyle = r.carry ? '#e8ccff' : '#fff'; g.font = font('600', 36); g.fillText(r.name, 50, y, w - 330);
+                            g.fillStyle = '#a0a0a0'; g.font = font('400', 26); g.fillText(r.sub, 50, y + 32, w - 330);
+                            g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = font('800', 38); g.fillText(r.price, w - 50, y + 6, 260);
+                        });
+                        g.strokeStyle = '#d4a5ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(50, h - 92); g.lineTo(w - 50, h - 92); g.stroke();
+                        g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 44); g.fillText('Total', 50, h - 38);
+                        g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.fillText(br.total || t.price, w - 50, h - 38);
+                    }
+                });
+            };
+            lv.paintMonthly = () => {
+                const t = lv.monthly(), gap = t.feats.length > 5 ? 40 : 44;
+                lv.monthCard.paint((g, w, h) => {
+                    cardFrame(g, w, h, 'MONTHLY', 'WEBSITE AS A SERVICE');
+                    g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 54); g.fillText(t.name.toUpperCase(), 50, 160, w - 100);
+                    g.font = font('900', 120); g.fillText(t.price, 50, 285, w - 100);
+                    g.fillStyle = '#e8ccff'; g.font = font('600', 34); g.fillText(t.sub, 50, 335, w - 100);
+                    g.fillStyle = '#e8ccff'; g.font = font('400', t.feats.length > 5 ? 32 : 34);
+                    t.feats.forEach((f, k) => g.fillText('✓  ' + f, 50, 396 + k * gap, w - 300 * (k === t.feats.length - 1 ? 1 : 0) - 100));
+                    g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.font = font('700', 32); g.fillText('Details  ›', w - 50, h - 34);
+                });
+            };
+            lv.paint = () => {
+                const ecom = towerType === 'ecom';
+                title.paint((g, w) => {
+                    g.textAlign = 'center'; g.textBaseline = 'middle';
+                    if ('letterSpacing' in g) g.letterSpacing = '12px';
+                    g.fillStyle = '#fff'; g.font = font('900', 100); g.fillText('LEVEL ' + L.n + ' · ' + lv.once().name.toUpperCase(), w / 2, 90, w - 60);
+                    if ('letterSpacing' in g) g.letterSpacing = '0px';
+                    g.fillStyle = 'rgba(224,224,224,.9)'; g.font = font('400', 42);
+                    g.fillText(ecom ? 'An online store: pay once, or pay monthly with hosting included' : 'Pay once, or pay monthly with hosting included', w / 2, 190, w - 60);
+                });
+                sw.paint((g, w, h) => {
+                    g.fillStyle = 'rgba(13,11,17,.95)'; g.fillRect(0, 0, w, h);
+                    g.strokeStyle = '#d4a5ff'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+                    ['non', 'ecom'].forEach((k, j) => {
+                        const on = k === towerType, x0 = 12 + j * (w / 2 - 6), bw = w / 2 - 18;
+                        g.fillStyle = on ? '#d4a5ff' : 'rgba(212,165,255,.08)'; g.fillRect(x0, 12, bw, h - 24);
+                        g.fillStyle = on ? '#0d0b11' : '#d4a5ff'; g.font = font('900', 46); g.textAlign = 'center'; g.textBaseline = 'middle';
+                        g.fillText(PRICING[k].title.toUpperCase(), x0 + bw / 2, h / 2 + 2, bw - 20);
+                    });
+                });
+                lv.paintOnce(); lv.paintMonthly();
+            };
+            // flipping the Pay Once card: it turns edge-on, swaps sides, and turns back
+            lv.startFlip = () => {
+                if (!lv.breaks[towerType]) return;
+                if (reduceMotion.matches) { lv.flip = !lv.flip; lv.paintOnce(); return; }
+                if (lv.flipAt < 0) { lv.flipAt = performance.now(); lv.swapped = false; }
+            };
+            lv.updateFlip = (now) => {
+                if (lv.flipAt < 0) return;
+                const k = Math.min(1, (now - lv.flipAt) / 500);
+                if (k >= 0.5 && !lv.swapped) { lv.flip = !lv.flip; lv.paintOnce(); lv.swapped = true; }
+                lv.onceCard.mesh.scale.x = Math.max(0.02, Math.abs(Math.cos(k * Math.PI)));
+                if (k >= 1) { lv.flipAt = -1; lv.onceCard.mesh.scale.x = 1; }
+            };
+            lv.resetFlip = () => { lv.flip = false; lv.flipAt = -1; lv.onceCard.mesh.scale.x = 1; };
+
+            // this plan's gem on its pedestal
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.75, 0.8, 32), new THREE.MeshStandardMaterial({ color: 0x17131f, roughness: 0.5, metalness: 0.4 }));
+            base.position.set(LEVEL_GEM.x, 0.4, LEVEL_GEM.z); grp.add(base);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.03, 8, 48), new THREE.MeshBasicMaterial({ color: PURPLE }));
+            ring.rotation.x = Math.PI / 2; ring.position.set(LEVEL_GEM.x, 0.81, LEVEL_GEM.z); grp.add(ring);
+            const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshStandardMaterial({ color: PURPLE, emissive: PURPLE, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.2, flatShading: true }));
+            gem.position.set(LEVEL_GEM.x, 1.5, LEVEL_GEM.z); gem.userData = { baseY: 1.5, kind: 'lgem', lvl: L.key, label: 'Level ' + L.n + ' at a glance' };
+            grp.add(gem); gems.push(gem);
+            base.userData = gem.userData;
+            clicks.push(gem, base);
+            const light = new THREE.PointLight(PURPLE, 1.3, 12, 0); light.position.set(0, 4.4, -5.5); grp.add(light);
+            // and a way to book a consultation from this level
+            doorway(grp, W / 2, -3, -Math.PI / 2, 'CONTACT US  ›', false, { kind: 'room', to: 'contact', label: 'Go to Contact Us' });
+
+            lv.paint();
+            BUILT[L.key] = lv;
+        }
+        // mark the "Everything in ..." rows so they stand out on the back of the card
+        LEVELS.slice(0, 2).forEach(buildLevel);
+        Object.values(BUILT).forEach(lv => ['non', 'ecom'].forEach(k => {
+            const br = lv.breaks[k]; if (br) br.rows.forEach(r => { r.carry = /^Everything in/i.test(r.name); });
+            lv.paintOnce();
+        }));
 
         // ---- Welcome's entrance wall: the computer screen, seen from the inside ----
         // Visitors stepped into the website through the screen. Turning around, they
@@ -3450,23 +3465,23 @@ function flechaPortalRoom() {
                 showPanel('<div class="prp-kicker">Pricing Tower</div><h4>Building directory</h4><p>Each level is one plan. Take the elevator up:</p>' +
                     '<div class="prp-actions" style="flex-direction:column;align-items:stretch;">' + LEVELS.slice().reverse().map(L =>
                         '<button type="button" class="prp-btn" data-room="' + L.key + '">L' + L.n + ' · ' + esc(L.name) + ' · ' + esc(PRICING.non.once[L.i].price) + '</button>').join('') + '</div>');
-            } else if (u.kind === 'l1type') {
-                // left half = Non-E-Commerce, right half = E-Commerce
+            } else if (u.kind === 'ltype') {
+                // left half = Non-E-Commerce, right half = E-Commerce (shared by every level)
                 const want = h.uv && h.uv.x >= 0.5 ? 'ecom' : 'non';
-                if (want !== l1Type) { l1Type = want; l1Flip = false; flipAt = -1; onceCard.mesh.scale.x = 1; paintLevel1(); hidePanel(); }
-            } else if (u.kind === 'l1once') {
-                flipOnce();
-            } else if (u.kind === 'l1month') {
-                const t = L1.monthly(), terms = L1_TERMS[l1Type];
-                showPanel('<div class="prp-kicker">Level 1 · ' + esc(PRICING[l1Type].title) + ' · Monthly</div><h4>' + esc(t.name) + '</h4><div class="prp-price">' + esc(t.price) + '</div><div class="prp-sub">' + esc(t.sub) + '</div>' +
+                if (want !== towerType) { towerType = want; Object.values(BUILT).forEach(lv => { lv.resetFlip(); lv.paint(); }); hidePanel(); }
+            } else if (u.kind === 'lonce') {
+                BUILT[u.lvl].startFlip();
+            } else if (u.kind === 'lmonth') {
+                const lv = BUILT[u.lvl], t = lv.monthly(), terms = lv.terms[towerType];
+                showPanel('<div class="prp-kicker">Level ' + lv.L.n + ' · ' + esc(PRICING[towerType].title) + ' · Monthly</div><h4>' + esc(t.name) + '</h4><div class="prp-price">' + esc(t.price) + '</div><div class="prp-sub">' + esc(t.sub) + '</div>' +
                     '<ul>' + t.feats.map(f => '<li>' + esc(f) + '</li>').join('') + '</ul>' + (terms ? '<p class="prp-sub" style="margin-top:0.6rem;">' + esc(terms) + '</p>' : '') +
                     '<div class="prp-actions"><button type="button" class="prp-btn" data-room="contact">Request a consultation</button>' +
-                    '<button type="button" class="prp-btn" data-go="pricing" data-ecom="' + (l1Type === 'ecom' ? 1 : 0) + '" data-monthly="1">See it on the website</button></div>');
-            } else if (u.kind === 'l1gem') {
-                const o = L1.once(), m = L1.monthly();
-                showPanel('<div class="prp-kicker">Level 1 · ' + esc(PRICING[l1Type].title) + '</div><h4>' + esc(o.name) + '</h4>' +
+                    '<button type="button" class="prp-btn" data-go="pricing" data-ecom="' + (towerType === 'ecom' ? 1 : 0) + '" data-monthly="1">See it on the website</button></div>');
+            } else if (u.kind === 'lgem') {
+                const lv = BUILT[u.lvl], o = lv.once(), m = lv.monthly();
+                showPanel('<div class="prp-kicker">Level ' + lv.L.n + ' · ' + esc(PRICING[towerType].title) + '</div><h4>' + esc(o.name) + '</h4>' +
                     '<p><b>' + esc(o.price) + '</b> one time (' + esc(o.sub.toLowerCase()) + '), or <b>' + esc(m.price) + '</b> ' + esc(m.sub) + '.</p>' +
-                    '<p>Click the Pay Once card to see where your money goes, or the Monthly card for what\u2019s included.</p>' +
+                    '<p>Click the Pay Once card to see where your money goes, or the Monthly card for what’s included.</p>' +
                     '<div class="prp-actions"><button type="button" class="prp-btn" data-room="contact">Request a consultation</button></div>');
             } else if (u.kind === 'contact') {
                 showPanel('<div class="prp-kicker">Contact</div><h4>Book a consultation</h4><p>Tell us about your project and pick a time that works for you.</p>' +
@@ -3501,7 +3516,7 @@ function flechaPortalRoom() {
             if (current === 'access') return Math.hypot(x - EMBLEM.x, z - EMBLEM.z) < 1.8;    // and around the access symbol
             if (current === 'social') return Math.hypot(x - BUBBLE.x, z - BUBBLE.z) < 1.3;    // and around the chat bubble
             if (current === 'consult') return Math.abs(x) < TABLE.w / 2 + 1.4 && Math.abs(z - TABLE.z) < TABLE.d / 2 + 0.6;
-            if (current === 'price1') return Math.hypot(x - L1_GEM.x, z - L1_GEM.z) < 1.2;   // around Level 1's gem
+            if (BUILT[current]) return Math.hypot(x - LEVEL_GEM.x, z - LEVEL_GEM.z) < 1.2;   // around a level's gem
             return false;
         }
 
@@ -3510,7 +3525,7 @@ function flechaPortalRoom() {
         const fade = document.createElement('div');
         fade.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 0.35s ease;';
         cvs.after(fade);
-        // the elevator: a floor label in the fade while changing levels, and floor buttons at the right edge
+        // the elevator: a floor label in the fade while changing levels, and floor buttons at the lower left
         const TOWER = ['pricing', 'price1', 'price2', 'price3'], FLOOR_NAMES = ['LOBBY', 'LEVEL 1', 'LEVEL 2', 'LEVEL 3'];
         const fadeLabel = document.createElement('div');
         fadeLabel.className = 'portal-room-floorfade';
@@ -3604,7 +3619,7 @@ function flechaPortalRoom() {
                 if (current === 'contact' && now - lastDots > 33) { lastDots = now; paintDots(backDots, t, 0); paintDots(sideDots, t, 2); }
             }
             if (current === 'process') updateHall(now);
-            if (current === 'price1') updateFlip(now);   // the Pay Once card flipping over
+            if (BUILT[current]) BUILT[current].updateFlip(now);   // the Pay Once card flipping over
             if (current === 'portfolio') updateFolio(now / 1000);   // progress line + drawings (drawings are already finished for less motion)
             if (current === 'privacy' && !reduceMotion.matches) { shield.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; shield.position.y = 1.5 + Math.sin(now / 1000 * 1.1) * 0.1; }   // the shield floats and turns
             if (current === 'access' && !reduceMotion.matches) { emblem.rotation.y = Math.sin(now / 1000 * 0.5) * 0.5; emblem.position.y = 1.6 + Math.sin(now / 1000 * 1.1) * 0.1; }   // so does the access symbol

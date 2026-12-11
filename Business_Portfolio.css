@@ -5411,13 +5411,12 @@ section::before {
 
     .prm-close:hover { color: var(--text-white); }
 
-    /* the Pricing Tower's floor buttons (left edge, only inside the tower;
-       the left side keeps them clear of the info panel, which opens on the right) */
+    /* the Pricing Tower's floor buttons (lower left, only inside the tower:
+       clear of the info panel on the right and the level number on the wall) */
     .portal-room-floors {
         position: absolute;
         left: 16px;
-        top: 50%;
-        transform: translateY(-50%);
+        bottom: 84px;
         display: flex;
         flex-direction: column;
         gap: 6px;
