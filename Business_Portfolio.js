@@ -1570,11 +1570,11 @@ function flechaRel(r, s) {
 //       Essential, Level 2 Essential Plus, Level 3 Custom), a building directory
 //       with each level's starting prices, the Contact Us and Our Work doorways,
 //       and a "Welcome" doorway back.
-//     Level 1 (Essential): the Pay Once card (click to flip it over to "Where
-//       your $1,000 goes") and the Monthly card (click for the details), a switch
-//       for Non-E-Commerce / E-Commerce, the tier's gem, a Contact Us door, and
-//       the elevator back to the Lobby.
-//     Levels 2 and 3: labeled for now (name and starting prices), with the elevator.
+//     Every level (1 Essential, 2 Essential Plus, 3 Custom) has the same layout:
+//       the Pay Once card (click to flip it over to "Where your money goes"), the
+//       Monthly card (click for the details), a Non-E-Commerce / E-Commerce switch
+//       shared by all floors, the tier's gem, a Contact Us door, and the elevator
+//       back to the Lobby.
 //     Floor buttons (L3 / L2 / L1 / Lobby) sit at the lower left of the screen
 //     while you're in the tower; changing levels plays a short elevator fade.
 //   Social Media (far wall of Welcome, right side, across from Portfolio): one
@@ -2968,8 +2968,8 @@ function flechaPortalRoom() {
         const bubLight = new THREE.PointLight(PURPLE, 1.6, 9, 0); bubLight.position.set(BUBBLE.x, 2.6, BUBBLE.z + 2.0); socialRoom.add(bubLight);
 
         // ---- Pricing Tower ----
-        // The Lobby (the "pricing" room) has an elevator door per level. Levels 1 and 2
-        // are fully built (by buildLevel below); Level 3 is labeled for now. Prices come
+        // The Lobby (the "pricing" room) has an elevator door per level, and
+        // all three levels are fully built (by buildLevel below). Prices come
         // from PRICING above; each level's "where your money goes" rows come from the
         // backs of the website's Investment flip cards, so they always match.
         const LEVELS = [
@@ -3047,21 +3047,7 @@ function flechaPortalRoom() {
             towerWalls(grp, [0.08, 0.02, 0.92, 0.2]);
             levelNumber(grp, L.n);
         });
-        // Level 3: labeled for now
-        LEVELS.slice(2).forEach(L => {
-            const o = PRICING.non.once[L.i], m = PRICING.non.monthly[L.i];
-            const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.6), new THREE.MeshBasicMaterial({ fog: false, transparent: true, map: tex(2000, 400, (g, w) => {
-                g.textAlign = 'center'; g.textBaseline = 'middle';
-                if ('letterSpacing' in g) g.letterSpacing = '12px';
-                g.fillStyle = '#fff'; g.font = font('900', 104); g.fillText('LEVEL ' + L.n + ' · ' + L.name.toUpperCase(), w / 2, 90, w - 60);
-                if ('letterSpacing' in g) g.letterSpacing = '0px';
-                g.fillStyle = '#e8ccff'; g.font = font('600', 52); g.fillText(o.price + ' one time, or ' + fromPrice(m) + ' monthly', w / 2, 210, w - 60);
-                g.fillStyle = '#a0a0a0'; g.font = font('400', 40); g.fillText('This level is being set up. Use the elevator to visit Levels 1 and 2.', w / 2, 300, w - 60);
-            }) }));
-            sign.position.set(0, 3.6, -D / 2 + 0.06); ROOMS[L.key].add(sign);
-        });
-
-        // -- Built levels (1 and 2): the same layout on each floor --
+        // -- Every level (1, 2 and 3): the same layout on each floor --
         // Non-E-Commerce / E-Commerce is shared by every floor, so a visitor who picks
         // E-Commerce on one level sees E-Commerce prices on the others too.
         let towerType = 'non';
@@ -3073,8 +3059,8 @@ function flechaPortalRoom() {
                 const sp = li.querySelector('span'), sm = li.querySelector('small'), b = li.querySelector('b');
                 return { name: sp ? sp.firstChild.textContent.trim() : '', sub: sm ? sm.textContent.trim() : '', price: b ? b.textContent.trim() : '' };
             });
-            const tot = card.querySelector('.pcf-back .pcf-total b');
-            return rows.length ? { rows: rows, total: tot ? tot.textContent.trim() : '' } : null;
+            const tot = card.querySelector('.pcf-back .pcf-total b'), totLabel = card.querySelector('.pcf-back .pcf-total span'), fine = card.querySelector('.pcf-back .pcf-fine');
+            return rows.length ? { rows: rows, total: tot ? tot.textContent.trim() : '', totalLabel: totLabel ? totLabel.textContent.trim() : 'Total', fine: fine ? fine.textContent.replace(/\s+/g, ' ').trim() : '' } : null;
         }
         const monthlyTerms = (gridId, i) => { const t = document.querySelectorAll('#' + gridId + ' > .pricing-card .pricing-monthly-terms')[i]; return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; };
         function cardFrame(g, w, h, head, corner) {
@@ -3139,20 +3125,24 @@ function flechaPortalRoom() {
                             g.fillStyle = '#a0a0a0'; g.font = font('400', 26); g.fillText(r.sub, 50, y + 32, w - 330);
                             g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = font('800', 38); g.fillText(r.price, w - 50, y + 6, 260);
                         });
+                        if (br.fine) {   // e.g. Custom: "your final price depends on what you need"
+                            g.textAlign = 'left'; g.fillStyle = '#a0a0a0'; g.font = 'italic ' + font('400', 28);
+                            wrap(g, br.fine, w - 100).slice(0, 2).forEach((ln, k) => g.fillText(ln, 50, h - 170 + k * 34));
+                        }
                         g.strokeStyle = '#d4a5ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(50, h - 92); g.lineTo(w - 50, h - 92); g.stroke();
-                        g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 44); g.fillText('Total', 50, h - 38);
+                        g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 44); g.fillText(br.totalLabel || 'Total', 50, h - 38);
                         g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.fillText(br.total || t.price, w - 50, h - 38);
                     }
                 });
             };
             lv.paintMonthly = () => {
-                const t = lv.monthly(), gap = t.feats.length > 5 ? 40 : 44;
+                const n = t0 => t0.feats.length, t = lv.monthly(), gap = n(t) > 6 ? 34 : n(t) > 5 ? 40 : 44;
                 lv.monthCard.paint((g, w, h) => {
                     cardFrame(g, w, h, 'MONTHLY', 'WEBSITE AS A SERVICE');
                     g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = font('800', 54); g.fillText(t.name.toUpperCase(), 50, 160, w - 100);
                     g.font = font('900', 120); g.fillText(t.price, 50, 285, w - 100);
                     g.fillStyle = '#e8ccff'; g.font = font('600', 34); g.fillText(t.sub, 50, 335, w - 100);
-                    g.fillStyle = '#e8ccff'; g.font = font('400', t.feats.length > 5 ? 32 : 34);
+                    g.fillStyle = '#e8ccff'; g.font = font('400', n(t) > 6 ? 29 : n(t) > 5 ? 32 : 34);
                     t.feats.forEach((f, k) => g.fillText('✓  ' + f, 50, 396 + k * gap, w - 300 * (k === t.feats.length - 1 ? 1 : 0) - 100));
                     g.textAlign = 'right'; g.fillStyle = '#d4a5ff'; g.font = font('700', 32); g.fillText('Details  ›', w - 50, h - 34);
                 });
@@ -3212,7 +3202,7 @@ function flechaPortalRoom() {
             BUILT[L.key] = lv;
         }
         // mark the "Everything in ..." rows so they stand out on the back of the card
-        LEVELS.slice(0, 2).forEach(buildLevel);
+        LEVELS.forEach(buildLevel);
         Object.values(BUILT).forEach(lv => ['non', 'ecom'].forEach(k => {
             const br = lv.breaks[k]; if (br) br.rows.forEach(r => { r.carry = /^Everything in/i.test(r.name); });
             lv.paintOnce();
@@ -3480,7 +3470,7 @@ function flechaPortalRoom() {
             } else if (u.kind === 'lgem') {
                 const lv = BUILT[u.lvl], o = lv.once(), m = lv.monthly();
                 showPanel('<div class="prp-kicker">Level ' + lv.L.n + ' · ' + esc(PRICING[towerType].title) + '</div><h4>' + esc(o.name) + '</h4>' +
-                    '<p><b>' + esc(o.price) + '</b> one time (' + esc(o.sub.toLowerCase()) + '), or <b>' + esc(m.price) + '</b> ' + esc(m.sub) + '.</p>' +
+                    '<p><b>' + esc(o.price) + '</b> one time (' + esc(o.sub.toLowerCase()) + '), or <b>' + esc(fromPrice(m)) + '</b> ' + esc(m.sub) + '.</p>' +
                     '<p>Click the Pay Once card to see where your money goes, or the Monthly card for what’s included.</p>' +
                     '<div class="prp-actions"><button type="button" class="prp-btn" data-room="contact">Request a consultation</button></div>');
             } else if (u.kind === 'contact') {
